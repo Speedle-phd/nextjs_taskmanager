@@ -1,33 +1,65 @@
-version: "3.8"
-
 services:
-  # nextjs_prod:
-  #   build:
-  #     context: .
-  #     dockerfile: Dockerfile.prod
-  #     # target: production
-  #   ports:
-  #     - "3000:3000"
-  #   depends_on:
-  #     - db
-  #   # command: ["/bin/sleep", "3600"]
-  #   environment:
-  #     DATABASE_URL: "postgresql://postgres:password@db:5432/postgres"
-  #     JWT_SECRET: "your_jwt_secret"
-  #     
-  #     BASE_URL: "http://localhost:3000"
-  #   restart: unless-stopped
+  nextjs_prod:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+      # target: production
+    ports:
+      - "8083:3000"
+    depends_on:
+      - db
+    # command: ["/bin/sleep", "3600"]
+    env_file:
+      - .env
+    environment:
+      # Override DATABASE_URL to use internal Docker network
+      DATABASE_URL: "postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/postgres"
+    restart: unless-stopped
 
   db:
     image: postgres
     ports:
-      - "5432:5432"
-    container_name: drizzle_db
+      - "5433:5432"
+    container_name: taskmanager_drizzle_db
     environment:
-      POSTGRES_PASSWORD: example
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       PGDATA: /var/lib/postgresql/data
     volumes:
       - pgdata:/var/lib/postgresql/data
     restart: always
 volumes:
   pgdata:
+
+# version: "3.8"
+
+# services:
+#   # nextjs_prod:
+#   #   build:
+#   #     context: .
+#   #     dockerfile: Dockerfile.prod
+#   #     # target: production
+#   #   ports:
+#   #     - "3000:3000"
+#   #   depends_on:
+#   #     - db
+#   #   # command: ["/bin/sleep", "3600"]
+#   #   environment:
+#   #     DATABASE_URL: "postgresql://postgres:password@db:5432/postgres"
+#   #     JWT_SECRET: "your_jwt_secret"
+#   #     
+#   #     BASE_URL: "http://localhost:3000"
+#   #   restart: unless-stopped
+
+#   db:
+#     image: postgres
+#     ports:
+#       - "5432:5432"
+#     container_name: drizzle_db
+#     environment:
+#       POSTGRES_PASSWORD: example
+#       PGDATA: /var/lib/postgresql/data
+#     volumes:
+#       - pgdata:/var/lib/postgresql/data
+#     restart: always
+# volumes:
+#   pgdata:

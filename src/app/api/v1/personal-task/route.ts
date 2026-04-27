@@ -20,10 +20,20 @@ export async function POST(request: Request) {
    const userId = await getUserIdFromToken(token)
    const { title, description, dueDate, priority } = body
 
+   // Properly convert dueDate string to Date object or null
+   let parsedDueDate = null
+   if (dueDate) {
+      parsedDueDate = new Date(dueDate)
+      // Validate the date is valid
+      if (isNaN(parsedDueDate.getTime())) {
+         return new Response('Invalid due date format', { status: 400 })
+      }
+   }
+
    db_res = await db.insert(TaskTable).values({
       title,
       description,
-      dueDate, // Ensure dueDate is a Date object or null
+      dueDate: dueDate ? new Date(dueDate) : null,
       priority: (priority ?? 'medium').toUpperCase(),
       
    }).returning()

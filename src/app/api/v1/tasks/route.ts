@@ -38,7 +38,16 @@ export async function PATCH(req: Request) {
       changeObject = { ...changeObject, priority: body.priority }
    }
    if (body.dueDate) {
-      changeObject = { ...changeObject, dueDate: body.dueDate}
+      // Properly convert dueDate string to Date object or null
+      let parsedDueDate = null
+      if (body.dueDate) {
+         parsedDueDate = new Date(body.dueDate)
+         // Validate the date is valid
+         if (isNaN(parsedDueDate.getTime())) {
+            return new Response('Invalid due date format', { status: 400 })
+         }
+      }
+      changeObject = { ...changeObject, dueDate: parsedDueDate}
    }
    if (body.order) {
       changeObject = { ...changeObject, order: body.order }
