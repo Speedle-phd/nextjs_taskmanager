@@ -21,8 +21,8 @@ const ConsumerLayout = ({
             position='top-center'
          />
          {isVisible ? <Loader /> : null}
-         {children}
-         <footer className='bg-background h-12 md:h-8 border-t-2 border-brand w-[100vw] text-center text-[0.6rem] md:text-sm text-gray-500 dark:text-gray-400 mt-4 py-1 fixed flex justify-between bottom-0 px-1'>
+         <div className="my-10">{children}</div>
+         <footer className='bg-background h-12 md:h-8 border-t-2 border-brand w-[100vw] text-center text-[0.5rem] md:text-sm text-gray-500 dark:text-gray-400 mt-4 py-1 fixed flex justify-between items-center bottom-0 px-1'>
             <p className='w-[33%]'>Hey {firstname + ' ' + lastname}</p>
             <p className='w-[33%] flex items-center justify-center gap-1'>
                Made with
