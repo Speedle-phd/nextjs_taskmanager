@@ -14,12 +14,14 @@ const NotVerified = ({ id, email }: Props) => {
       router.refresh()
    }
    const handleResend = async () => {
-      //TODO: CHANGE DOMAIN WHEN DEPLOYING
+      
+      const BASEURL = process.env.NEXT_PUBLIC_BASE_URL
+      console.log(BASEURL)
       const html = `
             <div>
                <h1>Welcome to Task Manager</h1>
                <p>Click the link below to verify your account:</p>
-               <a href="http://localhost:3000/api/v1/auth/verify?id=${id}">Verify Account</a>
+               <a href="${BASEURL}/api/v1/auth/verify?id=${id}">Verify Account</a>
             `
       try {
 

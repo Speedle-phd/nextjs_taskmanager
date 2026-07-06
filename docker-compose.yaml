@@ -1,5 +1,6 @@
 services:
   nextjs_prod:
+    container_name: taskmanager
     build:
       context: .
       dockerfile: Dockerfile.prod
@@ -20,15 +21,16 @@ services:
     image: postgres
     ports:
       - "5433:5432"
-    container_name: taskmanager_drizzle_db
+    container_name: taskmanager_postgres
+    # container_name: taskmanager_drizzle_db
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       PGDATA: /var/lib/postgresql/data
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - taskmanager_pgdata:/var/lib/postgresql/data
     restart: always
 volumes:
-  pgdata:
+  taskmanager_pgdata:
 
 # version: "3.8"
 
