@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import {
    Form,
    FormControl,
+   FormDescription,
    FormField,
    FormItem,
    FormLabel,
@@ -91,20 +92,15 @@ const ChangeUserInfo = () => {
 
    return (
       <Form {...form}>
-         <form onSubmit={form.handleSubmit(onSubmit)} className='grid gap-6'>
-            <header>
-               <h2 className='text-2xl font-bold text-center mb-6'>
-                  Change User Info
-               </h2>
-            </header>
+         <form onSubmit={form.handleSubmit(onSubmit)} className='grid gap-5'>
             <FormField
                control={form.control}
                name='fname'
                render={({ field }) => (
                   <FormItem>
-                     <FormLabel>First Name</FormLabel>
+                     <FormLabel>First name</FormLabel>
                      <FormControl>
-                        <Input placeholder='Change First Name' {...field} />
+                        <Input autoComplete='given-name' {...field} />
                      </FormControl>
                      <FormMessage />
                   </FormItem>
@@ -115,9 +111,9 @@ const ChangeUserInfo = () => {
                name='lname'
                render={({ field }) => (
                   <FormItem>
-                     <FormLabel>Last Name</FormLabel>
+                     <FormLabel>Last name</FormLabel>
                      <FormControl>
-                        <Input placeholder='Change Last Name' {...field} />
+                        <Input autoComplete='family-name' {...field} />
                      </FormControl>
                      <FormMessage />
                   </FormItem>
@@ -130,13 +126,16 @@ const ChangeUserInfo = () => {
                   <FormItem>
                      <FormLabel>Email address</FormLabel>
                      <FormControl>
-                        <Input placeholder='Change Email Address' {...field} />
+                        <Input type='email' autoComplete='email' {...field} />
                      </FormControl>
+                     <FormDescription>Changing it sends a confirmation link to the new address.</FormDescription>
                      <FormMessage />
                   </FormItem>
                )}
             />
-            <Button disabled={isVisible} type='submit' className="bg-brand">Submit</Button>
+            <Button disabled={isVisible} type='submit' className='justify-self-start'>
+               Save changes
+            </Button>
          </form>
       </Form>
    )

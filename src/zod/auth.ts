@@ -29,10 +29,10 @@ export const passwordSchema = z
    .string()
    .min(8, { message: 'Be at least 8 characters long' })
    .max(72, { message: 'Be at most 72 characters long' }) // bcrypt ignores everything after 72 bytes
-   .regex(/[a-zA-Z]/, { message: 'Contain at least one letter.' })
-   .regex(/[0-9]/, { message: 'Contain at least one number.' })
+   .regex(/[a-zA-Z]/, { message: 'Contain at least one letter' })
+   .regex(/[0-9]/, { message: 'Contain at least one number' })
    .regex(/[^a-zA-Z0-9]/, {
-      message: 'Contain at least one special character.',
+      message: 'Contain at least one special character',
    })
 
 export const signupSchema = z
@@ -42,7 +42,8 @@ export const signupSchema = z
       confirmPassword: z.string(),
    })
    .refine((data) => data.password === data.confirmPassword, {
-      message: 'Passwords do not match',
+      message: 'The passwords do not match.',
+      path: ['confirmPassword'],
    })
 
 export const resetRequestSchema = z.object({ email: z.string().trim().email().max(254) })

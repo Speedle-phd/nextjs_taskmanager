@@ -18,14 +18,15 @@ export async function POST(req: Request) {
 
    try {
       // Team and the leader's membership are created together.
-      await db.transaction(async (tx) => {
+      const teamId = await db.transaction(async (tx) => {
          const [team] = await tx
             .insert(TeamTable)
             .values({ name: parsed.data.name, description: parsed.data.description ?? '', teamLeader: userId })
             .returning({ id: TeamTable.id })
          await tx.insert(UserTeamTable).values({ userId, teamId: team.id })
+         return team.id
       })
-      return Response.json({ message: 'Team created successfully' }, { status: 201 })
+      return Response.json({ message: 'Team created successfully', id: teamId }, { status: 201 })
    } catch (error) {
       console.error('Error creating team:', error)
       return Response.json({ error: 'Internal Server Error' }, { status: 500 })
@@ -53,17 +54,29 @@ export async function DELETE(req: Request) {
    }
 }
 
-// PATCH { teamId, description }: team leader only.
+// PATCH { teamId, name?, description? }: team leader only.
 export async function PATCH(req: Request) {
    const userId = await getSessionUserId()
    if (!userId) return unauthorized()
-   const parsed = await parseBody(req, z.object({ teamId: uuid, description: z.string().trim().max(2000).optional() }))
-   if (!parsed.success) return badRequest('Invalid team ID')
+   const parsed = await parseBody(
+      req,
+      z.object({
+         teamId: uuid,
+         name: z.string().trim().min(1, 'Invalid team name').max(100).optional(),
+         description: z.string().trim().max(2000).optional(),
+      })
+   )
+   if (!parsed.success) return badRequest(parsed.error)
+   const { name, description } = parsed.data
+   if (name === undefined && description === undefined) return badRequest('No changes provided')
 
    try {
       const team = await getLedTeam(userId, parsed.data.teamId)
       if (!team) return notFound('Team not found')
-      await db.update(TeamTable).set({ description: parsed.data.description ?? '' }).where(eq(TeamTable.id, team.id))
+      await db
+         .update(TeamTable)
+         .set({ ...(name !== undefined && { name }), ...(description !== undefined && { description }) })
+         .where(eq(TeamTable.id, team.id))
       return Response.json({ message: 'Team updated successfully' })
    } catch (error) {
       console.error('Error updating team:', error)

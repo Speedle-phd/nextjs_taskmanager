@@ -40,6 +40,8 @@ export const UserProvider: React.FC<UserContextProvider> = ({
                'Content-Type': 'application/json',
             },
          })
+         // 401: not logged in (login and signup pages); nothing to load.
+         if (response.status === 401) return
          if (!response.ok) {
             throw new Error('Failed to fetch user info')
          }

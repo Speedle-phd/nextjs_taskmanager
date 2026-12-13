@@ -1,30 +1,25 @@
 'use client' // Error boundaries must be Client Components
 
+import { TriangleAlert } from 'lucide-react'
 import { useEffect } from 'react'
+import { Button } from '@/components/ui/button'
 
-export default function Error({
-   error,
-   reset,
-}: {
-   error: Error & { digest?: string }
-   reset: () => void
-}) {
+export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
    useEffect(() => {
-      // Log the error to an error reporting service
       console.error(error)
    }, [error])
 
+   // error.message is not shown: in production it is a generic text, in development it may leak internals.
    return (
-
-      <div className="flex flex-col items-center justify-center h-screen">
-         <h1 className="text-2xl font-bold mb-4">Something went wrong!</h1>
-         <p className="text-gray-600 mb-4">{error.message}</p>
-         <button
-            onClick={() => reset()}
-            className="px-4 py-2 bg-brand text-secondary rounded-lg shadow hover:bg-brand/80 transition-colors duration-200 cursor-pointer"
-         >
+      <div role='alert' className='mx-auto mt-10 flex max-w-md flex-col items-center gap-3 rounded-xl border bg-card p-8 text-center'>
+         <span className='grid size-12 place-items-center rounded-full bg-destructive-soft text-destructive-soft-foreground'>
+            <TriangleAlert aria-hidden className='size-6' />
+         </span>
+         <h1 className='text-xl font-bold'>Something went wrong</h1>
+         <p className='text-muted-foreground'>This page couldn&apos;t load. Try again, and if it keeps happening, reload the app.</p>
+         <Button onClick={() => reset()} className='mt-2'>
             Try again
-         </button>
+         </Button>
       </div>
    )
 }

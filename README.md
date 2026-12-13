@@ -25,7 +25,7 @@ This project uses [`next/font`](https://nextjs.org/docs/app/building-your-applic
 ```bash
 npx tsc --noEmit   # types
 npm run lint       # ESLint (flat config, eslint-config-next)
-npm test           # unit tests (Node's built-in test runner via tsx): session, email-link tokens, rate limit
+npm test           # unit tests (Node's built-in test runner via tsx): session, email-link tokens, rate limit, task dates/filters, theme tokens
 ```
 
 CI runs all three on every push and pull request.

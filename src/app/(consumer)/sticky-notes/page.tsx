@@ -1,68 +1,67 @@
-
-import { Caveat } from 'next/font/google'
-import AddStickyNote from '@/components/custom/AddStickyNote'
-import { Separator } from '@/components/ui/separator'
+import type { Metadata } from 'next'
+import { StickyNote } from 'lucide-react'
+import { redirect } from 'next/navigation'
+import { eq } from 'drizzle-orm'
+import EmptyState from '@/components/app/EmptyState'
+import PageHeader from '@/components/app/PageHeader'
+import { AddNoteButton, DeleteNoteButton } from '@/components/notes/NoteActions'
+import { NOTE_CLASS } from '@/components/notes/noteStyles'
+import { DueChip } from '@/components/tasks/TaskBadges'
 import { db } from '@/drizzle/db'
 import { StickyNotesTable } from '@/drizzle/schema'
-import React from 'react'
-import { eq } from 'drizzle-orm'
-import { getSessionUserId } from '../../../../lib/session'
-import { Card } from '@/components/ui/card'
+import { PRIORITY_LABEL } from '@/features/tasks/model'
 import { cn } from '@/lib/utils'
+import { getSessionUserId } from '../../../../lib/session'
 
-import StickyNoteDeleteButton from '@/components/custom/StickyNoteDeleteButton'
-
-const caveatFont = Caveat({
-   subsets: ['latin'],
-   weight: "400",
-   })
+export const metadata: Metadata = { title: 'Notes' }
 
 const StickyNotePage = async () => {
-   let stickyNotes: (typeof StickyNotesTable.$inferInsert)[] = []
    const userId = await getSessionUserId()
-   if (!userId) {
-      return <div className='container mx-auto w-[clamp(20rem,80vw,70rem)] p-4 border-2 shadow-2xl my-2 min-h-[90dvh]'>Unauthorized</div>
-   }
-   try {
-      stickyNotes = await db.select().from(StickyNotesTable).where(eq(StickyNotesTable.userId, userId))
-      
-   } catch (error) {
-      console.error('Error fetching sticky notes:', error)
-   }
-
-   
+   if (!userId) redirect('/login')
+   const notes = await db
+      .select({
+         id: StickyNotesTable.id,
+         title: StickyNotesTable.title,
+         priority: StickyNotesTable.priority,
+         dueDate: StickyNotesTable.dueDate,
+      })
+      .from(StickyNotesTable)
+      .where(eq(StickyNotesTable.userId, userId))
 
    return (
-      <div className='container mx-auto w-[clamp(20rem,80vw,70rem)] p-4 border-2 shadow-2xl my-2 min-h-[90dvh]'>
-         <h2 className='text-2xl font-bold mb-4'>Sticky Notes</h2>
-         <AddStickyNote />
-         <Separator className='my-4 bg-brand' />
-         <div className="auto-grid">
-            {stickyNotes && stickyNotes.length > 0 ? (
-               stickyNotes.map((note) => {
-                  const {id, title, priority, dueDate} = note
+      <>
+         <PageHeader title='Sticky notes' description='Quick reminders, no paper needed.' actions={<AddNoteButton />} />
+         {notes.length === 0 ? (
+            <EmptyState icon={StickyNote} title='Your board is empty' action={<AddNoteButton label='Write a note' />}>
+               Jot down anything you want to keep in view.
+            </EmptyState>
+         ) : (
+            <ul className='grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-4' role='list'>
+               {notes.map((note, i) => {
+                  const priority = note.priority ?? 'MEDIUM'
                   return (
-                     <Card
-                        key={id}
+                     <li
+                        key={note.id}
                         className={cn(
-                           'relative border-b p-4 aspect-square rounded-none w-[225px] mx-auto flex items-center justify-center text-black text-pretty shadow-lg shadow-gray-300', `${caveatFont.className}`,
-                           priority === 'HIGH'
-                              ? 'bg-red-200'
-                              : priority === 'MEDIUM'
-                              ? 'bg-yellow-200'
-                              : 'bg-green-200',
-                           dueDate && dueDate < new Date() ? 'bg-red-800 text-white' : ''
+                           'flex min-h-44 flex-col gap-3 rounded-sm p-4 text-note-foreground shadow-md',
+                           NOTE_CLASS[priority],
+                           i % 3 === 0 ? 'motion-safe:-rotate-1' : i % 3 === 1 ? 'motion-safe:rotate-1' : ''
                         )}
                      >
-                        <h3 className='font-bold text-3xl'>{title}</h3>
-                        <StickyNoteDeleteButton id={id!} />
-                     </Card>
-                  )})
-            ) : (
-               <div>No notes found yet</div>
-            )}
-         </div>
-      </div>
+                        <div className='flex items-start gap-2'>
+                           <p className='flex-1 font-hand text-2xl leading-tight font-bold break-words'>{note.title}</p>
+                           <DeleteNoteButton id={note.id} title={note.title} />
+                        </div>
+                        <div className='mt-auto flex flex-wrap items-center gap-2 text-xs font-medium'>
+                           <span className='rounded-full bg-white/60 px-2 py-0.5'>{PRIORITY_LABEL[priority]} priority</span>
+                           <DueChip dueDate={note.dueDate} done={false} />
+                        </div>
+                     </li>
+                  )
+               })}
+            </ul>
+         )}
+      </>
    )
 }
 

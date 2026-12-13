@@ -18,6 +18,7 @@ import { z } from 'zod'
 import { toast } from 'react-toastify'
 import { useLoader } from '@/app/context/LoadingContext'
 import { cn } from '@/lib/utils'
+import { Check, Circle } from 'lucide-react'
 
 const formSchema = z
    .object({
@@ -100,10 +101,7 @@ const ResetPassword = () => {
    return (
       <>
          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className='grid gap-4 p-8 max-w-[600px] mx-auto'>
-               <header>
-                  <h2 className="font-bold text-brand text-2xl">Change Password</h2>
-               </header>
+            <form onSubmit={form.handleSubmit(onSubmit)} className='grid gap-5'>
                <FormField
                   control={form.control}
                   name='currentPassword'
@@ -122,20 +120,31 @@ const ResetPassword = () => {
                   name='password'
                   render={({ field }) => (
                      <FormItem>
-                        <FormLabel>Password</FormLabel>
+                        <FormLabel>New password</FormLabel>
                         <FormControl>
                            <Input
                               type='password'
-                              placeholder='••••••••'
+                              autoComplete='new-password'
                               {...field}
                               onChangeCapture={handleOnChange}
                               
                            />
                         </FormControl>
-                        <FormDescription>
-                           Your password must be at least <span className={cn(isValidLength && "text-brand font-semibold")}>8 characters</span> long and
-                           contain at least one <span className={cn(hasLetter && "text-brand font-semibold")}>letter</span>, one <span className={cn(hasNumber && "text-brand font-semibold")}>number</span>, and one
-                           <span className={cn(hasSpecialChar && "text-brand font-semibold")}> special character</span>.
+                        <FormDescription asChild>
+                           <ul className='grid gap-1'>
+                              {[
+                                 [isValidLength, 'At least 8 characters'],
+                                 [hasLetter, 'A letter'],
+                                 [hasNumber, 'A number'],
+                                 [hasSpecialChar, 'A special character'],
+                              ].map(([met, text]) => (
+                                 <li key={String(text)} className={cn('flex items-center gap-2', met && 'text-foreground')}>
+                                    {met ? <Check aria-hidden className='size-4 text-success' /> : <Circle aria-hidden className='size-4' />}
+                                    {text}
+                                    <span className='sr-only'>{met ? '(done)' : '(missing)'}</span>
+                                 </li>
+                              ))}
+                           </ul>
                         </FormDescription>
                         <FormMessage />
                      </FormItem>
@@ -146,23 +155,16 @@ const ResetPassword = () => {
                   name='confirmPassword'
                   render={({ field }) => (
                      <FormItem>
-                        <FormLabel>Confirm Password</FormLabel>
+                        <FormLabel>Repeat new password</FormLabel>
                         <FormControl>
-                           <Input
-                              type='password'
-                              placeholder='••••••••'
-                              {...field}
-                           />
+                           <Input type='password' autoComplete='new-password' {...field} />
                         </FormControl>
-                        <FormDescription>
-                           Please confirm your password.
-                        </FormDescription>
                         <FormMessage />
                      </FormItem>
                   )}
                />
-               <Button type='submit' className='bg-brand'>
-                  Submit
+               <Button type='submit' className='justify-self-start'>
+                  Change password
                </Button>
             </form>
          </Form>

@@ -1,12 +1,27 @@
+import type { Metadata } from 'next'
+import { ArrowLeft, Settings2 } from 'lucide-react'
+import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { eq } from 'drizzle-orm'
-import { getSessionUserId } from '../../../../../../../lib/session'
+import PageHeader from '@/components/app/PageHeader'
+import NewTaskButton from '@/components/tasks/NewTaskButton'
+import TaskBoard from '@/components/tasks/TaskBoard'
+import { Button } from '@/components/ui/button'
 import { db } from '@/drizzle/db'
-import { TaskTable, TeamTable } from '@/drizzle/schema'
+import { TeamTable } from '@/drizzle/schema'
 import { isTeamMember, uuid } from '@/features/auth'
-import TeamTaskSection from '@/components/custom/TeamTaskSection'
+import { parseFilter } from '@/features/tasks/model'
+import { getTeamTasks } from '@/features/tasks/queries'
+import { getSessionUserId } from '../../../../../../../lib/session'
 
-const TeamTask = async ({ params }: { params: Promise<{ id: string }> }) => {
+export const metadata: Metadata = { title: 'Team tasks' }
+
+type Props = {
+   params: Promise<{ id: string }>
+   searchParams: Promise<{ filter?: string | string[] }>
+}
+
+const TeamTask = async ({ params, searchParams }: Props) => {
    const userId = await getSessionUserId()
    if (!userId) redirect('/login')
 
@@ -14,12 +29,36 @@ const TeamTask = async ({ params }: { params: Promise<{ id: string }> }) => {
    // Not a member (or no such team): same answer, so team ids can't be probed.
    if (!id.success || !(await isTeamMember(userId, id.data))) notFound()
 
-   const [team] = await db.select().from(TeamTable).where(eq(TeamTable.id, id.data))
+   const [team] = await db.select({ name: TeamTable.name }).from(TeamTable).where(eq(TeamTable.id, id.data))
    if (!team) notFound()
-   // Every task of the team, whoever created it (it used to show only the viewer's own).
-   const teamTasks = await db.select().from(TaskTable).where(eq(TaskTable.teamId, id.data))
+   const tasks = await getTeamTasks(id.data)
+   const filter = parseFilter((await searchParams).filter)
+   const basePath = `/tasks/team-tasks/${id.data}`
 
-   return <TeamTaskSection teamTasks={teamTasks} team={team} />
+   return (
+      <>
+         <PageHeader
+            eyebrow={
+               <Link href='/tasks' className='inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground'>
+                  <ArrowLeft aria-hidden className='size-4' /> Tasks
+               </Link>
+            }
+            title={team.name}
+            description='Shared with everyone in the team.'
+            actions={
+               <>
+                  <Button variant='outline' asChild>
+                     <Link href={`/teams/manage/${id.data}`}>
+                        <Settings2 aria-hidden /> Team
+                     </Link>
+                  </Button>
+                  <NewTaskButton teamId={id.data} />
+               </>
+            }
+         />
+         <TaskBoard tasks={tasks} filter={filter} basePath={basePath} teamId={id.data} label={`Tasks of ${team.name}`} />
+      </>
+   )
 }
 
 export default TeamTask

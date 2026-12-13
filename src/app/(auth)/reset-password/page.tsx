@@ -18,7 +18,7 @@ function ResetPasswordForm() {
       const password = String(form.get('password') ?? '')
       if (password !== form.get('confirm-password')) return toast.error('Passwords do not match')
       const parsed = passwordSchema.safeParse(password)
-      if (!parsed.success) return toast.error(`Your password must ${parsed.error.issues[0].message.toLowerCase()}`)
+      if (!parsed.success) return toast.error(`Your password must ${parsed.error.issues[0].message.toLowerCase()}.`)
 
       setPending(true)
       try {
@@ -39,17 +39,22 @@ function ResetPasswordForm() {
    }
 
    if (!token) {
-      return <p className='p-4 text-center'>This reset link is incomplete. Please request a new one from the login page.</p>
+      return <p className='text-center'>This reset link is incomplete. Please request a new one from the login page.</p>
    }
    return (
-      <form onSubmit={onSubmit}>
-         <div className='flex flex-col gap-4 p-4'>
-            <FormControl label='New password' type='password' name='password' />
-            <FormControl label='Confirm new password' type='password' name='confirm-password' />
-            <Button disabled={pending} type='submit' className='cursor-pointer'>
-               Save new password
-            </Button>
-         </div>
+      <form onSubmit={onSubmit} className='grid gap-4'>
+         <FormControl
+            label='New password'
+            type='password'
+            name='password'
+            autoComplete='new-password'
+            hint='8 or more characters with a letter, a number and a special character.'
+            autoFocus
+         />
+         <FormControl label='Repeat new password' type='password' name='confirm-password' autoComplete='new-password' />
+         <Button disabled={pending} type='submit' size='lg' className='mt-2'>
+            {pending ? 'Saving…' : 'Save new password'}
+         </Button>
       </form>
    )
 }

@@ -1,160 +1,167 @@
 'use client'
-import FormControl from '@/components/custom/FormControl'
-import ModalLayout from '@/components/custom/ModalLayout'
-import ModalLayoutHeader from '@/components/custom/ModalLayoutHeader'
-import { Button } from '@/components/ui/button'
-
-
 import { useRouter } from 'next/navigation'
-import { z } from "zod"
-import { MouseEvent, useActionState, useEffect, useRef, useState } from 'react'
-import { toast } from 'react-toastify'
-import { useLoader } from '@/app/context/LoadingContext'
-import { FormState, loginSchema } from '@/zod/auth'
+import { useId, useRef, useState } from 'react'
+import { z } from 'zod'
 import { useUser } from '@/app/context/UserContext'
+import Dialog from '@/components/app/Dialog'
+import { errorClass } from '@/components/app/fieldStyles'
+import FormControl from '@/components/custom/FormControl'
+import { Button } from '@/components/ui/button'
+import { loginSchema } from '@/zod/auth'
 
-const resetSchema = z.string().email('Invalid email address')
+type Errors = { email?: string[]; password?: string[] }
 
+const ForgotPasswordDialog = ({ email, onClose }: { email: string; onClose: () => void }) => {
+   const id = useId()
+   const [sent, setSent] = useState(false)
+   const [error, setError] = useState<string | null>(null)
+   const [pending, setPending] = useState(false)
 
-
-
-
-export default function Login() {
-   const {getUserInfo} = useUser()
-   const loginAction = async (state: FormState, formData: FormData) => {
-      const email = formData.get('email')
-      const password = formData.get('password')
-
-      // Validate the email and password
-      const result = loginSchema.safeParse({ email, password })
-      // If validation fails, return an error message
-      if (!result.success) {
-         return {
-            errors: result.error.flatten().fieldErrors,
-         }
-      } else {
-         const res = await fetch('api/v1/auth/login', {
-            method: 'POST',
-            body: JSON.stringify(result.data),
-            headers: {
-               'Content-Type': 'application/json',
-            },
-         })
-         if (!res.ok) {
-            toast.error('Login failed. Please check your credentials.')
-            return {
-               success: false,
-            }
-         }
-         getUserInfo()
-         // and return a success message or redirect the user to another page.
-         return {
-            success: true,
-            data: result.data,
-         }
-      }
-   }
-   const emailRef = useRef<HTMLInputElement>(null)
-   const [state, action, pending] = useActionState(loginAction, undefined)
-   const router = useRouter()
-   const [showModal, setShowModal] = useState(false)
-   const openModal = (e : MouseEvent) => {e.preventDefault(); setShowModal(true)}
-   const closeModal = () => setShowModal(false)
-   const {hideLoader, showLoader} = useLoader()
-   const handleResetPw = async () => {
-      showLoader()
-      closeModal()
-      if (!emailRef.current?.value) {
-         toast.error('Please enter your email')
-         return
-      }
-      const email = emailRef.current.value
-
-      const parsed = resetSchema.safeParse(email)
-      if (!parsed.success) {
-         toast.error(parsed.error.errors[0].message)
-         return
-      }
+   const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+      e.preventDefault()
+      const parsed = z.string().trim().email().safeParse(new FormData(e.currentTarget).get('email'))
+      if (!parsed.success) return setError('Enter the email address you signed up with.')
+      setError(null)
+      setPending(true)
       try {
          const res = await fetch('/api/v1/auth/reset-password', {
             method: 'POST',
-            headers: {
-               'Content-Type': 'application/json',
-            },
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email: parsed.data }),
          })
-         if (!res.ok) {
-            throw new Error('Failed to initiate password reset')
-         }
-         toast.success('If an account exists for this email, we sent a link to reset the password.')
-      } catch (error) {
-         console.error('Error initiating password reset:', error)
-         toast.error('Failed to initiate password reset')
-
+         if (res.status === 429) throw new Error('Too many requests. Please wait a while and try again.')
+         if (!res.ok) throw new Error('Could not send the email. Please try again later.')
+         setSent(true)
+      } catch (err) {
+         setError(err instanceof Error ? err.message : 'Could not send the email.')
       } finally {
-         hideLoader()
+         setPending(false)
       }
    }
 
+   return (
+      <Dialog title='Reset your password' description="We'll email you a link to choose a new one." onClose={onClose}>
+         {sent ? (
+            <>
+               <p role='status' className='rounded-md bg-status-done px-3 py-2 text-sm text-status-done-foreground'>
+                  If an account exists for that address, the link is on its way. It works for 30 minutes.
+               </p>
+               <Button onClick={onClose} className='justify-self-end' data-autofocus>
+                  Done
+               </Button>
+            </>
+         ) : (
+            <form onSubmit={onSubmit} noValidate className='grid gap-4'>
+               <div className='grid gap-1.5'>
+                  <label htmlFor={id} className='text-sm font-medium'>
+                     Email
+                  </label>
+                  <input
+                     id={id}
+                     name='email'
+                     type='email'
+                     autoComplete='email'
+                     defaultValue={email}
+                     data-autofocus
+                     aria-invalid={error ? true : undefined}
+                     className='h-10 rounded-md border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm'
+                  />
+               </div>
+               {error ? (
+                  <p role='alert' className={errorClass}>
+                     {error}
+                  </p>
+               ) : null}
+               <div className='flex flex-col-reverse gap-2 sm:flex-row sm:justify-end'>
+                  <Button type='button' variant='outline' onClick={onClose}>
+                     Cancel
+                  </Button>
+                  <Button type='submit' disabled={pending}>
+                     {pending ? 'Sending…' : 'Send link'}
+                  </Button>
+               </div>
+            </form>
+         )}
+      </Dialog>
+   )
+}
 
+export default function Login() {
+   const router = useRouter()
+   const { getUserInfo } = useUser()
+   const emailRef = useRef<HTMLInputElement>(null)
+   const [errors, setErrors] = useState<Errors>({})
+   const [formError, setFormError] = useState<string | null>(null)
+   const [pending, setPending] = useState(false)
+   // Email typed so far, copied when the dialog opens (null: closed).
+   const [forgotEmail, setForgotEmail] = useState<string | null>(null)
 
-   useEffect(() => {
-      if (state?.success) {
-         toast.success('Logged in successfully', {
-            position: 'top-center',
-            autoClose: 7000,
+   const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+      e.preventDefault()
+      const form = new FormData(e.currentTarget)
+      const result = loginSchema.safeParse({ email: form.get('email'), password: form.get('password') })
+      setFormError(null)
+      if (!result.success) {
+         const f = result.error.flatten().fieldErrors
+         setErrors({
+            email: f.email && ['Enter a valid email address.'],
+            password: f.password && ['Enter your password.'],
          })
-         router.push('/')
+         return
       }
-   })
-
-   useEffect(() => {
-      if (state?.errors) {
-         for (const [key, value] of Object.entries(state.errors)) {
-            toast.error(`${key}: ${value.join(',\t')}`, {
-               position: 'top-center',
-               autoClose: 7000,
-            })
+      setErrors({})
+      setPending(true)
+      try {
+         const res = await fetch('/api/v1/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(result.data),
+         })
+         if (!res.ok) {
+            const data = await res.json().catch(() => ({}))
+            setFormError(
+               res.status === 429
+                  ? 'Too many attempts. Please wait a few minutes and try again.'
+                  : typeof data.error === 'string'
+                    ? data.error
+                    : 'Login failed. Please try again.'
+            )
+            return
          }
+         void getUserInfo()
+         router.push('/')
+         router.refresh()
+      } catch {
+         setFormError('Could not reach the server. Check your connection and try again.')
+      } finally {
+         setPending(false)
       }
-   }, [state?.errors])
+   }
 
    return (
       <>
-         {showModal && (
-            <ModalLayout>
-               <ModalLayoutHeader
-                  message='Reset your password'
-                  setShowModalFalse={closeModal}
-               />
-
-               <div className="grid gap-2 w-full">
-                  <FormControl ref={emailRef} label='Type in your email' type='email' name='email' />
-                  <Button onClick={handleResetPw} className='cursor-pointer'>
-                     Reset Password
-                  </Button>
-               </div>
-            </ModalLayout>
-         )}
-         <form action={action}>
-            <div className='flex flex-col gap-4 p-4'>
-               <FormControl label='Email' type='email' name='email' />
-               <FormControl label='Password' type='password' name='password' />
-               <p>
-                  Forgot your password?{' '}
-                  <Button variant='link' onClick={openModal}>
-                     Click here
-                  </Button>
+         <form onSubmit={onSubmit} noValidate className='grid gap-4'>
+            {formError ? (
+               <p role='alert' className={errorClass}>
+                  {formError}
                </p>
-               <Button
-                  disabled={pending}
-                  type='submit'
-                  className='cursor-pointer'
+            ) : null}
+            <FormControl ref={emailRef} label='Email' type='email' name='email' autoComplete='email' errors={errors.email} autoFocus />
+            <div className='grid gap-1.5'>
+               <FormControl label='Password' type='password' name='password' autoComplete='current-password' errors={errors.password} />
+               <button
+                  type='button'
+                  onClick={() => setForgotEmail(emailRef.current?.value ?? '')}
+                  className='justify-self-start rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50'
                >
-                  Login
-               </Button>
+                  Forgot your password?
+               </button>
             </div>
+            <Button disabled={pending} type='submit' size='lg' className='mt-2'>
+               {pending ? 'Logging in…' : 'Log in'}
+            </Button>
          </form>
+         {forgotEmail !== null ? <ForgotPasswordDialog email={forgotEmail} onClose={() => setForgotEmail(null)} /> : null}
       </>
    )
 }

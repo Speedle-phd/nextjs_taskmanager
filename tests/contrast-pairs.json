@@ -1,0 +1,159 @@
+[
+  {
+    "extends": true,
+    "fg": "foreground",
+    "bg": "background",
+    "min": 4.5,
+    "note": "body text"
+  },
+  {
+    "fg": "muted-foreground",
+    "bg": "background",
+    "min": 4.5
+  },
+  {
+    "fg": "muted-foreground",
+    "bg": "card",
+    "min": 4.5
+  },
+  {
+    "fg": "muted-foreground",
+    "bg": "muted",
+    "min": 4.5
+  },
+  {
+    "fg": "muted-foreground",
+    "bg": "accent",
+    "min": 4.5,
+    "note": "hovered rows"
+  },
+  {
+    "fg": "muted-foreground",
+    "bg": "sidebar",
+    "min": 4.5
+  },
+  {
+    "fg": "primary",
+    "bg": "background",
+    "min": 4.5,
+    "note": "links / brand text"
+  },
+  {
+    "fg": "primary",
+    "bg": "card",
+    "min": 4.5
+  },
+  {
+    "fg": "primary-foreground",
+    "bg": "primary",
+    "min": 4.5
+  },
+  {
+    "fg": "primary-foreground",
+    "bg": "primary-hover",
+    "min": 4.5
+  },
+  {
+    "fg": "accent-foreground",
+    "bg": "accent",
+    "min": 4.5
+  },
+  {
+    "fg": "sidebar-foreground",
+    "bg": "sidebar",
+    "min": 4.5
+  },
+  {
+    "fg": "sidebar-accent-foreground",
+    "bg": "sidebar-accent",
+    "min": 4.5,
+    "note": "active nav item"
+  },
+  {
+    "fg": "destructive-foreground",
+    "bg": "destructive",
+    "min": 4.5
+  },
+  {
+    "fg": "destructive",
+    "bg": "card",
+    "min": 4.5,
+    "note": "overdue text"
+  },
+  {
+    "fg": "destructive-soft-foreground",
+    "bg": "destructive-soft",
+    "min": 4.5
+  },
+  {
+    "fg": "success-foreground",
+    "bg": "success",
+    "min": 4.5
+  },
+  {
+    "fg": "status-pending-foreground",
+    "bg": "status-pending",
+    "min": 4.5
+  },
+  {
+    "fg": "status-progress-foreground",
+    "bg": "status-progress",
+    "min": 4.5
+  },
+  {
+    "fg": "status-done-foreground",
+    "bg": "status-done",
+    "min": 4.5
+  },
+  {
+    "fg": "priority-low-foreground",
+    "bg": "priority-low",
+    "min": 4.5
+  },
+  {
+    "fg": "priority-medium-foreground",
+    "bg": "priority-medium",
+    "min": 4.5
+  },
+  {
+    "fg": "priority-high-foreground",
+    "bg": "priority-high",
+    "min": 4.5
+  },
+  {
+    "fg": "note-foreground",
+    "bg": "note-low",
+    "min": 4.5
+  },
+  {
+    "fg": "note-foreground",
+    "bg": "note-medium",
+    "min": 4.5
+  },
+  {
+    "fg": "note-foreground",
+    "bg": "note-high",
+    "min": 4.5
+  },
+  {
+    "fg": "input",
+    "bg": "card",
+    "min": 3,
+    "note": "input border (non-text contrast)"
+  },
+  {
+    "fg": "input",
+    "bg": "background",
+    "min": 3
+  },
+  {
+    "fg": "ring",
+    "bg": "background",
+    "min": 3
+  },
+  {
+    "fg": "ring",
+    "bg": "card",
+    "min": 3
+  }
+]
