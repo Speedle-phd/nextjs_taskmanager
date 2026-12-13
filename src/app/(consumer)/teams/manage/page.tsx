@@ -1,19 +1,13 @@
 import { db } from '@/drizzle/db'
-import { cookies } from 'next/headers'
 import React from 'react'
-import { getUserIdFromToken } from '../../../../../lib/session'
+import { getSessionUserId } from '../../../../../lib/session'
 import { UserTeamTable, TeamTable } from '@/drizzle/schema'
 import { eq } from 'drizzle-orm'
 import TeamTile from '@/components/custom/TeamTile'
 import BackButton from '@/components/custom/BackButton'
 
 const ManageTeams = async () => {
-   const cookieStore = await cookies()
-   const token = cookieStore.get('task_manager_token')
-   if (!token) {
-      return <div>Please log in to manage your teams.</div>
-   }
-   const userId = await getUserIdFromToken(token)
+   const userId = await getSessionUserId()
    if (!userId) {
       return <div>Unauthorized access. Please log in again.</div>
    }

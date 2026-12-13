@@ -1,69 +1,35 @@
-import { cookies } from 'next/headers'
-
 import bcrypt from 'bcrypt'
-import { getUserIdFromToken } from '../../../../../../lib/session'
+import { eq } from 'drizzle-orm'
+import { getSessionUserId } from '../../../../../../lib/session'
+import { rateLimit, tooManyRequests } from '../../../../../../lib/rateLimit'
 import { db } from '@/drizzle/db'
 import { UserTable } from '@/drizzle/schema'
-import { eq } from 'drizzle-orm'
+import { badRequest, parseBody, unauthorized } from '@/features/auth'
+import { changePasswordSchema } from '@/zod/auth'
 
+// PATCH { currentPassword, password }: the current password is required, so a stolen session alone can't change it.
 export async function PATCH(req: Request) {
-   const cookieStore = await cookies()
-   const token = cookieStore.get('task_manager_token')
-   if (!token) {
-      return new Response('Unauthorized', { status: 401 })
-   }
+   const userId = await getSessionUserId()
+   if (!userId) return unauthorized()
 
-   const userId = await getUserIdFromToken(token)
-   if (!userId) {
-      return new Response('Unauthorized', { status: 401 })
-   }
+   const parsed = await parseBody(req, changePasswordSchema)
+   if (!parsed.success) return badRequest(parsed.error)
+   if (!rateLimit(`change-password:${userId}`, 10, 15 * 60 * 1000)) return tooManyRequests()
 
    try {
-      const { password } = await req.json()
-
-      if (!password) {
-         return new Response(
-            JSON.stringify({ error: 'Password is required.' }),
-            {
-               status: 400,
-               headers: {
-                  'Content-Type': 'application/json',
-               },
-            }
-         )
-      }
-      const hashedPassword = bcrypt.hashSync(password, 10) // Hash the new password before storing it
-
-      const db_res = await db.update(UserTable).set({password: hashedPassword}).where(eq(UserTable.id, userId)).returning()
-
-      if (!db_res) {
-         return new Response(JSON.stringify({ error: 'User not found.' }), {
-            status: 404,
-            headers: {
-               'Content-Type': 'application/json',
-            },
-         })
+      const [user] = await db
+         .select({ password: UserTable.password })
+         .from(UserTable)
+         .where(eq(UserTable.id, userId))
+      if (!user?.password || !(await bcrypt.compare(parsed.data.currentPassword, user.password))) {
+         return Response.json({ error: 'Your current password is not correct.' }, { status: 400 })
       }
 
-      return new Response(
-         JSON.stringify({ message: 'Password changed successfully.' }),
-         {
-            status: 200,
-            headers: {
-               'Content-Type': 'application/json',
-            },
-         }
-      )
+      const hashedPassword = await bcrypt.hash(parsed.data.password, 10)
+      await db.update(UserTable).set({ password: hashedPassword }).where(eq(UserTable.id, userId))
+      return Response.json({ message: 'Password changed successfully.' })
    } catch (error) {
       console.error('Error changing password:', error)
-      return new Response(
-         JSON.stringify({ error: 'Failed to change password.' }),
-         {
-            status: 500,
-            headers: {
-               'Content-Type': 'application/json',
-            },
-         }
-      )
+      return Response.json({ error: 'Failed to change password.' }, { status: 500 })
    }
 }

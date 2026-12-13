@@ -1,4 +1,5 @@
 'use client'
+import type { PublicUser } from '@/features/auth'
 
 import BackButton from '@/components/custom/BackButton'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
@@ -8,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { DoorOpen, Settings, Trash, UserRoundPlus } from 'lucide-react'
 import CustomTooltip from '@/components/custom/CustomTooltip'
 import { Badge } from '@/components/ui/badge'
-import { TeamTable, UserTable } from '@/drizzle/schema'
+import { TeamTable } from '@/drizzle/schema'
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -31,7 +32,7 @@ const descriptionFormSchema = z.object({
 type Props = {
    team: typeof TeamTable.$inferSelect | undefined
    teamLeaderName: string
-   members: (typeof UserTable.$inferSelect)[] | undefined
+   members: (PublicUser)[] | undefined
    userId: string
 }
 const SingleTeamInfo = ({ team, teamLeaderName, members, userId }: Props) => {

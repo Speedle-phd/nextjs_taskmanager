@@ -1,104 +1,52 @@
-
-import { cookies } from "next/headers"
-import { getUserIdFromToken } from "../../../../../lib/session"
-import { revalidatePath } from "next/cache"
-import { db } from "@/drizzle/db"
-import { TaskTable, UserTaskTable } from "@/drizzle/schema"
-import { eq } from "drizzle-orm"
-
-
+import { revalidatePath } from 'next/cache'
+import { eq } from 'drizzle-orm'
+import { z } from 'zod'
+import { getSessionUserId } from '../../../../../lib/session'
+import { db } from '@/drizzle/db'
+import { TaskTable, UserTaskTable } from '@/drizzle/schema'
+import { badRequest, getAccessibleTask, notFound, parseBody, unauthorized } from '@/features/auth'
+import { taskCreateSchema } from '@/zod/personalTask'
 
 export async function POST(request: Request) {
-   let db_res
+   const userId = await getSessionUserId()
+   if (!userId) return unauthorized()
+   const parsed = await parseBody(request, taskCreateSchema)
+   if (!parsed.success) return badRequest(parsed.error)
+
    try {
-   const cookieStore = await cookies()
-   const token = cookieStore.get('task_manager_token')
-   if (!token) {
-      return new Response('Unauthorized', { status: 401 })
-   }
-   const body = await request.json()
-   const userId = await getUserIdFromToken(token)
-   const { title, description, dueDate, priority } = body
-
-   // Properly convert dueDate string to Date object or null
-   let parsedDueDate = null
-   if (dueDate) {
-      parsedDueDate = new Date(dueDate)
-      // Validate the date is valid
-      if (isNaN(parsedDueDate.getTime())) {
-         return new Response('Invalid due date format', { status: 400 })
-      }
-   }
-
-   db_res = await db.insert(TaskTable).values({
-      title,
-      description,
-      dueDate: dueDate ? new Date(dueDate) : null,
-      priority: (priority ?? 'medium').toUpperCase(),
-      
-   }).returning()
-
-   const userTask = await db.insert(UserTaskTable).values({
-      userId,
-      taskId: db_res[0].id, // Assuming db_res is an array and we want the first inserted task
-   })
-
-   if (!db_res || !userTask) {
-      return new Response('Failed to create task', { status: 500 })
-   }
-
-
+      const { title, description, dueDate, priority } = parsed.data
+      // Task and its owner link are created together or not at all.
+      const task = await db.transaction(async (tx) => {
+         const [created] = await tx
+            .insert(TaskTable)
+            .values({ title, description, dueDate: dueDate ?? null, priority: priority ?? 'MEDIUM' })
+            .returning()
+         await tx.insert(UserTaskTable).values({ userId, taskId: created.id })
+         return created
+      })
+      revalidatePath('/tasks')
+      return Response.json([task], { status: 201 })
    } catch (error) {
       console.error('Error adding personal task:', error)
-      return new Response('Internal Server Error', { status: 500 })
+      return Response.json({ error: 'Internal Server Error' }, { status: 500 })
    }
-
-   revalidatePath('/tasks')
-   
-   return new Response(JSON.stringify(db_res), {
-      status: 201,
-      headers: {
-         'Content-Type': 'application/json',
-      },
-   })
 }
 
-
-export async function DELETE(request: Request){
-   const cookieStore = await cookies()
-   const token = cookieStore.get('task_manager_token')
-   if (!token) {
-      return new Response('Unauthorized', { status: 401 })
-   }
-   // const userId = await getUserIdFromToken(token)
-   const body = await request.json()
-
-   const { taskId } = body
-
-   if (!taskId) {
-      return new Response('Task ID is required', { status: 400 })
-   }
-
-
+// DELETE { taskId }: own personal tasks, or tasks of a team the user belongs to.
+export async function DELETE(request: Request) {
+   const userId = await getSessionUserId()
+   if (!userId) return unauthorized()
+   const parsed = await parseBody(request, z.object({ taskId: z.string().uuid('Invalid task id') }))
+   if (!parsed.success) return badRequest(parsed.error)
 
    try {
-      const db_res = await db.delete(TaskTable)
-      .where(eq(TaskTable.id, taskId)).returning()
-
-      if (!db_res) {
-         return new Response('Task not found or you do not have permission to delete this task', { status: 404 })
-      }
-
+      const task = await getAccessibleTask(userId, parsed.data.taskId)
+      if (!task) return notFound('Task not found')
+      await db.delete(TaskTable).where(eq(TaskTable.id, task.id))
       revalidatePath('/tasks')
-      const response = new Response(JSON.stringify({ message: 'Task deleted successfully' }), {
-         status: 200,
-         headers: {
-            'Content-Type': 'application/json',
-         },
-      })
-      return response
+      return Response.json({ message: 'Task deleted successfully' })
    } catch (error) {
-      console.error('Error deleting personal task:', error)
-      return new Response('Internal Server Error', { status: 500 })
+      console.error('Error deleting task:', error)
+      return Response.json({ error: 'Internal Server Error' }, { status: 500 })
    }
 }

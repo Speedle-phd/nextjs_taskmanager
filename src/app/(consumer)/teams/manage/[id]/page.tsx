@@ -1,56 +1,37 @@
-
-import { TeamTable, UserTable, UserTeamTable } from '@/drizzle/schema'
-import React from 'react'
+import { notFound, redirect } from 'next/navigation'
 import { eq } from 'drizzle-orm'
 import { db } from '@/drizzle/db'
+import { TeamTable, UserTable, UserTeamTable } from '@/drizzle/schema'
+import { isTeamMember, publicUserColumns, uuid } from '@/features/auth'
 import SingleTeamInfo from '@/components/custom/SingleTeamInfo'
-import { cookies } from 'next/headers'
-import { getUserIdFromToken } from '../../../../../../lib/session'
-const ManageSingleTeam = async({params}:{params: Promise<{id: string}>}) => {
-   const cookieStore = await cookies()
-   const token = cookieStore.get('task_manager_token')
-   if (!token) {
-      return <div>Please log in to manage your teams.</div>
-   }
-   const userId = await getUserIdFromToken(token)
-   let team : typeof TeamTable.$inferSelect | undefined = undefined
-   let members : typeof UserTable.$inferSelect[] = []
-   let teamLeaderName : string = ""
-   const { id: teamId } = await params
-   try {
-      const db_res = await db.select().from(TeamTable).where(eq(TeamTable.id, teamId))
-      if (db_res.length === 0) {
-         return <div>Team not found</div>
-      }
-      team = db_res[0]
+import { getSessionUserId } from '../../../../../../lib/session'
 
+const ManageSingleTeam = async ({ params }: { params: Promise<{ id: string }> }) => {
+   const userId = await getSessionUserId()
+   if (!userId) redirect('/login')
 
-      const members_res = await db
-         .select()
-         .from(UserTeamTable)
-         .rightJoin(UserTable, eq(UserTeamTable.userId, UserTable.id))
-         .where(eq(UserTeamTable.teamId, teamId))
-         // .where(eq(UserTeamTable.teamId, teamId))
-      members = members_res.map(entry => entry.users).filter((user): user is NonNullable<typeof user> => user !== null)
+   const teamId = uuid.safeParse((await params).id)
+   // Not a member (or no such team): same answer, so team ids can't be probed.
+   if (!teamId.success || !(await isTeamMember(userId, teamId.data))) notFound()
 
-      const teamLeaderEntry = members?.find(member => member.id === team?.teamLeader)
-      const {fname, lname, email} = teamLeaderEntry!
-      if (fname === "" && lname === ""){
-         teamLeaderName = email
-      } else {
-         teamLeaderName = fname + " " + lname
-      }
+   const [team] = await db.select().from(TeamTable).where(eq(TeamTable.id, teamId.data))
+   if (!team) notFound()
 
+   // Public fields only: this list is sent to the browser (it used to include password hashes).
+   const members = await db
+      .select(publicUserColumns)
+      .from(UserTeamTable)
+      .innerJoin(UserTable, eq(UserTeamTable.userId, UserTable.id))
+      .where(eq(UserTeamTable.teamId, team.id))
 
-   } catch(error){
-      console.error(error)
-   }
-   return (
-      <>
-         <SingleTeamInfo team={team} teamLeaderName={teamLeaderName} members={members} userId={userId} />
-      </>
-   )
+   const leader = members.find((member) => member.id === team.teamLeader)
+   const teamLeaderName = !leader
+      ? 'Unknown'
+      : leader.fname || leader.lname
+        ? `${leader.fname ?? ''} ${leader.lname ?? ''}`.trim()
+        : leader.email
+
+   return <SingleTeamInfo team={team} teamLeaderName={teamLeaderName} members={members} userId={userId} />
 }
 
 export default ManageSingleTeam
-

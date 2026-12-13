@@ -34,7 +34,7 @@ jobs:
           fail-on-severity: high
 
   checks:
-    name: Checks (typecheck, lint)
+    name: Checks (typecheck, lint, test)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -48,6 +48,7 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm run lint
+      - run: npm test
 
   # The production build. On pull requests it only builds (a broken `next build` fails the PR);
   # on main it pushes ghcr.io/<owner>/taskmanager tagged with the commit SHA (what the deploy

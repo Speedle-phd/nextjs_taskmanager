@@ -77,7 +77,7 @@ export default function Login() {
       }
       try {
          const res = await fetch('/api/v1/auth/reset-password', {
-            method: 'PATCH',
+            method: 'POST',
             headers: {
                'Content-Type': 'application/json',
             },
@@ -86,7 +86,7 @@ export default function Login() {
          if (!res.ok) {
             throw new Error('Failed to initiate password reset')
          }
-         toast.success('Password reset link sent to your email')
+         toast.success('If an account exists for this email, we sent a link to reset the password.')
       } catch (error) {
          console.error('Error initiating password reset:', error)
          toast.error('Failed to initiate password reset')

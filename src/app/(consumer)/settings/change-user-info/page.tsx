@@ -60,8 +60,14 @@ const ChangeUserInfo = () => {
             },
             body: JSON.stringify(data),
          })
+         const result = await response.json().catch(() => ({}))
          if (!response.ok) {
-            throw new Error('Failed to update user info')
+            throw new Error(result.error ?? 'Failed to update user info')
+         }
+         if (result.emailChanged) {
+            toast.info('Please confirm your new email address: we sent you a verification link.')
+         } else {
+            toast.success('Your info was updated.')
          }
          if (data.fname) {
             setFirstNameFunction(data.fname)
@@ -77,7 +83,7 @@ const ChangeUserInfo = () => {
       } catch (error) {
          console.error('Error updating user info:', error)
          // Handle error appropriately, e.g., show a notification or log it
-         toast.error('Failed to update user info. Please try again later.')
+         toast.error(error instanceof Error ? error.message : 'Failed to update user info. Please try again later.')
       } finally {
          hideLoader()
       }

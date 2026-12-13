@@ -1,41 +1,26 @@
-import { db } from "@/drizzle/db"
-import { UserTable, UserTeamTable } from "@/drizzle/schema"
-import { serverAuth } from "@/features/auth"
-import { eq } from "drizzle-orm"
+import { eq } from 'drizzle-orm'
+import { getSessionUserId } from '../../../../../../../lib/session'
+import { db } from '@/drizzle/db'
+import { UserTable, UserTeamTable } from '@/drizzle/schema'
+import { isTeamMember, notFound, publicUserColumns, unauthorized, uuid } from '@/features/auth'
 
-export async function GET(
-   _: Request,
-   { params }: { params: Promise<{ teamId: string }> }
-) {
-   const userId = await serverAuth()
-   if (!userId) {
-      return new Response('Unauthorized', { status: 401 })
-   }
-
-   const { teamId } = await params
-   if (!teamId) {
-      return new Response('Team ID is required', { status: 400 })
-   }
+// Members of a team the user belongs to. Public fields only.
+export async function GET(_: Request, { params }: { params: Promise<{ teamId: string }> }) {
+   const userId = await getSessionUserId()
+   if (!userId) return unauthorized()
+   const teamId = uuid.safeParse((await params).teamId)
+   if (!teamId.success) return notFound('Team not found')
 
    try {
-      const db_res = await db
-         .select()
+      if (!(await isTeamMember(userId, teamId.data))) return notFound('Team not found')
+      const members = await db
+         .select(publicUserColumns)
          .from(UserTeamTable)
-         .leftJoin(UserTable, eq(UserTeamTable.userId, UserTable.id))
-         .where(eq(UserTeamTable.teamId, teamId))
-
-      if (!db_res || db_res.length === 0) {
-         return new Response('No members found for this team', { status: 404 })
-      }
-
-      return new Response(JSON.stringify({ members: db_res.map(i => i.users) }), {
-         status: 200,
-         headers: {
-            'Content-Type': 'application/json',
-         },
-      })
+         .innerJoin(UserTable, eq(UserTeamTable.userId, UserTable.id))
+         .where(eq(UserTeamTable.teamId, teamId.data))
+      return Response.json({ members })
    } catch (error) {
       console.error('Error fetching team members:', error)
-      return new Response('Internal Server Error', { status: 500 })
+      return Response.json({ error: 'Internal Server Error' }, { status: 500 })
    }
 }

@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils'
 
 const formSchema = z
    .object({
+      currentPassword: z.string().min(1, { message: 'Please enter your current password' }),
       password: z
          .string()
          .min(8, { message: 'Be at least 8 characters long' })
@@ -51,6 +52,7 @@ const ResetPassword = () => {
    const form = useForm<z.infer<typeof formSchema>>({
       resolver: zodResolver(formSchema),
       defaultValues: {
+         currentPassword: '',
          password: '',
          confirmPassword: '',
       },
@@ -67,17 +69,19 @@ const ResetPassword = () => {
                'Content-Type': 'application/json',
             },
             body: JSON.stringify({
+               currentPassword: data.currentPassword,
                password: data.password,
             }),
          })
 
          if (!response.ok) {
-            throw new Error('Failed to change password.')
+            const { error } = await response.json().catch(() => ({}))
+            throw new Error(error ?? 'Failed to change password. Please try again.')
          }
          toast.success("Password changed successfully.")
       } catch (error) {
          console.error('Error changing password:', error)
-         toast.error('Failed to change password. Please try again.')
+         toast.error(error instanceof Error ? error.message : 'Failed to change password. Please try again.')
       } finally {
          hideLoader()
          form.reset() // Reset the form after successful submission
@@ -100,6 +104,19 @@ const ResetPassword = () => {
                <header>
                   <h2 className="font-bold text-brand text-2xl">Change Password</h2>
                </header>
+               <FormField
+                  control={form.control}
+                  name='currentPassword'
+                  render={({ field }) => (
+                     <FormItem>
+                        <FormLabel>Current password</FormLabel>
+                        <FormControl>
+                           <Input type='password' autoComplete='current-password' {...field} />
+                        </FormControl>
+                        <FormMessage />
+                     </FormItem>
+                  )}
+               />
                <FormField
                   control={form.control}
                   name='password'

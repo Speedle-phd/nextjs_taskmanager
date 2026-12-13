@@ -1,47 +1,25 @@
-
-import { cookies } from 'next/headers'
-
-import { getUserIdFromToken } from '../../../../../../../lib/session'
-
+import { notFound, redirect } from 'next/navigation'
+import { eq } from 'drizzle-orm'
+import { getSessionUserId } from '../../../../../../../lib/session'
 import { db } from '@/drizzle/db'
-import {
-   TaskTable,
-   TeamTable,
-   UserTaskTable,
-} from '@/drizzle/schema'
-import { and, eq } from 'drizzle-orm'
+import { TaskTable, TeamTable } from '@/drizzle/schema'
+import { isTeamMember, uuid } from '@/features/auth'
 import TeamTaskSection from '@/components/custom/TeamTaskSection'
 
+const TeamTask = async ({ params }: { params: Promise<{ id: string }> }) => {
+   const userId = await getSessionUserId()
+   if (!userId) redirect('/login')
 
-const TeamTask = async({ params }: { params: Promise<{ id: string }> }) => {
-   // const [showModal, setShowModal] = useState(false)
-   // const setShowModalTrue = () => setShowModal(true)
-   // const setShowModalFalse = () => setShowModal(false)
-   const cookieStore = await cookies()
-   const token = cookieStore.get('task_manager_token')
-   if (!token) {
-      return <div>Please log in to manage your teams.</div>
-   }
-   const userId = await getUserIdFromToken(token)
-   const {id} = await params
-   let teamTasks: (typeof TaskTable.$inferInsert)[] | undefined = undefined
-   let team : typeof TeamTable.$inferInsert | undefined = undefined;
-   try {
-      team = await db.query.TeamTable.findFirst({
-         where: eq(TeamTable.id, id),
-         
-      })
+   const id = uuid.safeParse((await params).id)
+   // Not a member (or no such team): same answer, so team ids can't be probed.
+   if (!id.success || !(await isTeamMember(userId, id.data))) notFound()
 
+   const [team] = await db.select().from(TeamTable).where(eq(TeamTable.id, id.data))
+   if (!team) notFound()
+   // Every task of the team, whoever created it (it used to show only the viewer's own).
+   const teamTasks = await db.select().from(TaskTable).where(eq(TaskTable.teamId, id.data))
 
-      const taskRes = await db.select().from(UserTaskTable).leftJoin(TaskTable, eq(UserTaskTable.taskId, TaskTable.id)).where(and(eq(UserTaskTable.userId, userId), eq(TaskTable.teamId, id)))
-      teamTasks = taskRes
-         .map((row) => row.tasks)
-         .filter((task): task is NonNullable<typeof task> => !!task)
-
-   } catch (err) {
-      console.error('Error fetching team tasks:', err)
-   }
-   return <TeamTaskSection teamTasks={teamTasks ?? []} team={team} />
+   return <TeamTaskSection teamTasks={teamTasks} team={team} />
 }
 
 export default TeamTask

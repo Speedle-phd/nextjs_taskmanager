@@ -14,11 +14,32 @@ pnpm dev
 bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3001](http://localhost:3001) with your browser to see the result. (Dev runs on 3001 because editor extensions such as Live Preview often take 3000; production still uses 3000.)
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+
+## Checks
+
+```bash
+npx tsc --noEmit   # types
+npm run lint       # ESLint (flat config, eslint-config-next)
+npm test           # unit tests (Node's built-in test runner via tsx): session, email-link tokens, rate limit
+```
+
+CI runs all three on every push and pull request.
+
+## Security notes
+
+- Sessions: HS256 JWT in an `HttpOnly`, `SameSite=Lax` cookie (`Secure` when `BASE_URL` is https),
+  re-issued at most once an hour. Logout clears the cookie; a token stays valid until it expires
+  (no server-side revocation yet).
+- Every API route takes the user id from the session and checks ownership or team membership in the
+  query; other people's data answers 404. Mutating `/api` requests from another site are rejected (403).
+- Email verification and password reset use signed, expiring links (24 h / 30 min); a reset link stops
+  working once the password has changed. Login, signup and reset are rate limited per IP and account
+  (in memory, so per app instance).
 
 ## Learn More
 

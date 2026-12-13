@@ -1,43 +1,23 @@
-import { jwtVerify } from 'jose/jwt/verify'
-import { cookies } from 'next/headers'
-
+import { redirect } from 'next/navigation'
+import { eq } from 'drizzle-orm'
 import NotVerified from '@/components/custom/NotVerified'
 import Homepage from '@/components/custom/routes/Home'
-import { redirect } from 'next/navigation'
-
-import { getVerification } from '../../../lib/verfication'
 import { db } from '@/drizzle/db'
+import { UserTable } from '@/drizzle/schema'
+import { getSessionUserId } from '../../../lib/session'
 
+export default async function Home({ searchParams }: { searchParams: Promise<{ verification?: string }> }) {
+   const userId = await getSessionUserId()
+   if (!userId) redirect('/login')
 
-export default async function Home() {
-   
-   const cookieStore = await cookies()
-   const token = cookieStore.get('task_manager_token')
-   if (!token) {
-      redirect('/login')
-   }
-   const payload = await jwtVerify(
-      token!.value,
-      new TextEncoder().encode(process.env.JWT_SECRET!)
-   ).then((data) => data.payload)
-   const isVerified = await getVerification(payload.userId as string)
-   const userId = payload.userId as string
-   const user = await db.query.UserTable.findFirst({
-      where: (user, { eq }) => eq(user.id, userId),
-      columns: {
-         email: true,
-      },
-   })
-   const userEmail = user?.email
-   
+   const [user] = await db
+      .select({ email: UserTable.email, verified: UserTable.verified })
+      .from(UserTable)
+      .where(eq(UserTable.id, userId))
+   if (!user) redirect('/login')
 
-   if (isVerified) {
-      return (
-         <>
-            <Homepage />
-         </>
-      )
-   }
+   if (user.verified) return <Homepage />
 
-   return <NotVerified id={userId} email={userEmail!} />
+   const { verification } = await searchParams
+   return <NotVerified email={user.email} linkFailed={verification === 'failed'} />
 }

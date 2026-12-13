@@ -1,11 +1,12 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import PersonalTasks from '@/components/custom/routes/PersonalTasks'
 import TeamTasks from '@/components/custom/routes/TeamTasks'
-import { headers } from 'next/headers'
+import { getSessionUserId } from '../../../../../lib/session'
 
-export default async function Tasks() {
-   const headersList = await headers()
-   const userId = headersList.get('x-user-id')
+export default async function Tasks({ searchParams }: { searchParams: Promise<{ filter?: string | string[] }> }) {
+   // From the session cookie (this used to trust an x-user-id request header anyone could send).
+   const userId = await getSessionUserId()
+   const { filter } = await searchParams
    if (!userId) {
       return (
          <div className='container mx-auto w-[clamp(5rem,70vw,70rem)] p-4 border-2 shadow-2xl my-2 min-h-[90dvh]'>
@@ -30,7 +31,7 @@ export default async function Tasks() {
                </TabsTrigger>
             </TabsList>
             <TabsContent value='personal'>
-               <PersonalTasks id={userId} />
+               <PersonalTasks id={userId} filter={typeof filter === 'string' ? filter : undefined} />
             </TabsContent>
             <TabsContent value='team'>
                <TeamTasks id={userId} />

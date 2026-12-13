@@ -1,51 +1,23 @@
+import { eq } from 'drizzle-orm'
+import { getSessionUserId } from '../../../../../../lib/session'
+import { db } from '@/drizzle/db'
+import { UserTable } from '@/drizzle/schema'
+import { unauthorized } from '@/features/auth'
 
-
-import { db } from "@/drizzle/db"
-import { headers } from "next/headers"
-
-
-
+// Called by the middleware with the visitor's own cookie; answers only for that session's user.
 export async function GET() {
-
+   const userId = await getSessionUserId()
+   if (!userId) return unauthorized()
    try {
-      const headerStore = await headers()
-      const id = headerStore.get('x-user-id')
-
-      if (!id) {
-         return new Response(JSON.stringify({ error: 'User ID not provided' }), {
-            status: 400,
-            headers: {
-               'Content-Type': 'application/json',
-            },
-         })
-      }
-
-      const db_res = await db.query.UserTable.findFirst({
-         where: (user, { eq }) => eq(user.id, id),})
-
-
-      if (!db_res) {
-         return new Response('User not found', { status: 404 })
-      }
-      const {...userInfo} = db_res
-
-      return new Response(JSON.stringify({verified: userInfo.verified}), {
-         status: 200,
-         headers: {
-            'Content-Type': 'application/json',
-         },
-      })
-
+      const [user] = await db
+         .select({ verified: UserTable.verified, deprecated: UserTable.deprecated })
+         .from(UserTable)
+         .where(eq(UserTable.id, userId))
+      // A deleted account's old cookie is no longer a valid session.
+      if (!user || user.deprecated) return unauthorized()
+      return Response.json({ verified: !!user.verified })
    } catch (error) {
-      if(error){
-         console.error('Error fetching user info')
-         return new Response(JSON.stringify({ error: 'Failed to fetch verification status' }), {
-            status: 500,
-            headers: {
-               'Content-Type': 'application/json',
-            },
-         })
-      }
+      console.error('Error fetching verification status:', error)
+      return Response.json({ error: 'Failed to fetch verification status' }, { status: 500 })
    }
-
 }

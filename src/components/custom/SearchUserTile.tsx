@@ -1,4 +1,4 @@
-import { UserTable } from "@/drizzle/schema"
+import type { PublicUser } from '@/features/auth'
 
 import { Button } from "../ui/button"
 import { Plus } from "lucide-react"
@@ -8,7 +8,7 @@ import { toast } from "react-toastify"
 import { useRouter } from "next/navigation"
 
 type Props = { 
-   user: typeof UserTable.$inferSelect
+   user: PublicUser
    index?: number
    closeModal: () => void
    teamId: string

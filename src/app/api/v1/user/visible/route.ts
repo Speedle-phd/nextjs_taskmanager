@@ -2,7 +2,8 @@
 
 import { db } from "@/drizzle/db"
 import { UserTable } from "@/drizzle/schema"
-import { serverAuth } from "@/features/auth"
+import { unauthorized } from "@/features/auth"
+import { getSessionUserId } from "../../../../../../lib/session"
 import { eq } from "drizzle-orm"
 
 
@@ -11,12 +12,10 @@ import { eq } from "drizzle-orm"
 export async function PATCH(req: Request) {
 
    try {
-      const userId = await serverAuth()
-      if (!userId || typeof userId !== "string") {
-         return new Response('Unauthorized', { status: 401 })
-      }
-      const body = await req.json() as { visible: boolean }
-      const { visible } = body
+      const userId = await getSessionUserId()
+      if (!userId) return unauthorized()
+      const body = await req.json().catch(() => ({}))
+      const { visible } = body as { visible?: unknown }
       if (typeof visible !== 'boolean') {
          return new Response('Visibility must be a boolean', { status: 400 })
       }

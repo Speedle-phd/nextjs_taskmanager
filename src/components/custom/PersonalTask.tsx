@@ -1,4 +1,5 @@
 'use client'
+import type { PublicUser } from '@/features/auth'
 
 import {
    Card,
@@ -17,7 +18,7 @@ import ChangePriorityForm from './ChangePriorityForm'
 import EditTaskTitle from './EditTaskTitle'
 import EditTaskDescription from './EditTaskDescription'
 import EditTaskDueTo from './EditTaskDueTo'
-import { TaskTable, UserTable } from '@/drizzle/schema'
+import { TaskTable } from '@/drizzle/schema'
 import ChangeAssignedTo from './ChangeAssignedTo'
 import ModalLayout from './ModalLayout'
 import ModalLayoutHeader from './ModalLayoutHeader'
@@ -66,7 +67,7 @@ const PersonalTask = ({ task }: Props) => {
          }
          const data = await response.json()
          setTeamMembers(
-            data.members.map((member: typeof UserTable.$inferInsert) => {
+            data.members.map((member: PublicUser) => {
                if (!member.fname && !member.lname) {
                   return member.email
                } else {

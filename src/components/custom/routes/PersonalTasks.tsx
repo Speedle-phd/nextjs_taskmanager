@@ -3,7 +3,6 @@ import { Badge } from '@/components/ui/badge'
 import AddPersonalTaskSection from '../AddPersonalTaskSection'
 import PersonalTask from '../PersonalTask'
 
-import { headers } from 'next/headers'
 import FilterSortSection from '../FilterSortSection'
 import { db } from '@/drizzle/db'
 import { eq, and, isNull } from 'drizzle-orm'
@@ -11,21 +10,15 @@ import { TaskTable, UserTaskTable } from '@/drizzle/schema'
 
 type Props = {
    id: string
+   filter?: string
 }
-const PersonalTasks = async ({id}:Props) => {
+const PersonalTasks = async ({id, filter: filterValue}:Props) => {
    
    let tasks : (typeof TaskTable.$inferInsert)[] | undefined = undefined
 
-   const url = await headers()
-   const searchParamList = url.get('x-url')?.split('?')[1]?.split('&')
-
 
    const getFilterFunction = ()  => {
-      const filter = searchParamList?.find((param) =>
-         param.startsWith('filter=')
-      )
-      if (filter) {
-         const filterValue = filter.split('=')[1]
+      if (filterValue) {
          switch (filterValue) {
             case 'completed':
                return (t : typeof TaskTable.$inferInsert) => t.status === 'COMPLETED'

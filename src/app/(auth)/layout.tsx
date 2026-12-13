@@ -32,7 +32,9 @@ export default function AuthLayout({
                      >
                         {path === '/login'
                            ? 'Login to your account'
-                           : 'Create an account'}
+                           : path === '/reset-password'
+                             ? 'Choose a new password'
+                             : 'Create an account'}
                      </h2>
                      <p className='italic text-sm text-center'>
                         Manage your tasks while saving some paper to rescue the

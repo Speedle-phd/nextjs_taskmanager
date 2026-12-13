@@ -1,5 +1,4 @@
-import { cookies } from "next/headers"
-import { getUserIdFromToken } from "../../../lib/session"
+import { getSessionUserId } from '../../../lib/session'
 import { db } from "@/drizzle/db"
 import { eq } from "drizzle-orm"
 import { TaskTable, UserTaskTable } from "@/drizzle/schema"
@@ -12,12 +11,7 @@ import PersonalTaskPriorityAmountChart from "./PersonalTaskPriorityAmountChart"
 
 const TeamTaskStats = async() => {
 
-   const cookieStore = await cookies()
-   const token = cookieStore.get("task_manager_token")
-   if (!token) {
-      return <div>Please log in to view your task stats.</div>
-   }
-   const userId = await getUserIdFromToken(token)
+   const userId = await getSessionUserId()
    if (!userId) {
       return <div>Invalid token. Please log in again.</div>
    }

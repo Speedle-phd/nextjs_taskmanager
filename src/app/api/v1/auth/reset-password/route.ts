@@ -1,64 +1,67 @@
-import { db } from "@/drizzle/db";
-import { UserTable } from "@/drizzle/schema";
-import { eq } from "drizzle-orm";
-import { sendMail } from "../../../../../../lib/email";
+import bcrypt from 'bcrypt'
+import { and, eq } from 'drizzle-orm'
+import { sendPasswordResetEmail } from '../../../../../../lib/email'
+import {
+   passwordFingerprint,
+   readResetPasswordToken,
+   signResetPasswordToken,
+} from '../../../../../../lib/authTokens'
+import { clientIp, rateLimit, tooManyRequests } from '../../../../../../lib/rateLimit'
+import { db } from '@/drizzle/db'
+import { UserTable } from '@/drizzle/schema'
+import { badRequest, emailMatches, parseBody } from '@/features/auth'
+import { resetPasswordSchema, resetRequestSchema } from '@/zod/auth'
 
-import bcrypt from "bcrypt";
+const HOUR = 60 * 60 * 1000
 
-export async function PATCH(req: Request){
-   const{ email } = await req.json();
-   const newPassword = crypto.randomUUID()
-   const hashedPassword = bcrypt.hashSync(newPassword, 10); // Hash the new password before storing it
-
+// POST { email }: emails a reset link. Same answer whether or not the account exists.
+export async function POST(req: Request) {
+   const parsed = await parseBody(req, resetRequestSchema)
+   if (!parsed.success) return badRequest('Please enter a valid email address')
+   const email = parsed.data.email.toLowerCase()
+   if (!rateLimit(`reset:ip:${clientIp(req)}`, 10, HOUR) || !rateLimit(`reset:account:${email}`, 3, HOUR)) {
+      return tooManyRequests()
+   }
 
    try {
-
-      if (!email ) {
-         return new Response(JSON.stringify({ error: 'Email is required.' }), {
-            status: 400,
-            headers: {
-               'Content-Type': 'application/json',
-            },
-         });
+      const [user] = await db
+         .select({ id: UserTable.id, email: UserTable.email, password: UserTable.password })
+         .from(UserTable)
+         .where(and(emailMatches(email), eq(UserTable.deprecated, false)))
+      if (user) {
+         await sendPasswordResetEmail(user.email, await signResetPasswordToken(user.id, user.password))
       }
-
-
-      const db_res = await db.update(UserTable).set({password: hashedPassword}).where(eq(UserTable.email, email)).returning()
-
-
-      if (!db_res) {
-         return new Response(JSON.stringify({ error: 'Email not found.' }), {
-            status: 404,
-            headers: {
-               'Content-Type': 'application/json',
-            },
-         });
-      }
-
-
-      
-      const html = `
-         <h1>Password Reset</h1>
-         <p>Your new password is: <strong>${newPassword}</strong></p>
-         <p>Please log in with this password and change it immediately.</p>
-         <p>Thank you for using Task Manager!</p>
-         <p>Best regards,</p>
-         <p>Task Manager Team</p>
-      `
-      await sendMail(email, 'Task Manager Password Reset', html)
-      return new Response(JSON.stringify({ message: 'Password reset email sent successfully.' }), {
-         status: 200,
-         headers: {
-            'Content-Type': 'application/json',
-         },
-      });
    } catch (error) {
-      console.error('Error sending password reset email:', error);
-      return new Response(JSON.stringify({ error: 'Failed to send password reset email.' }), {
-         status: 500,
-         headers: {
-            'Content-Type': 'application/json',
-         },
-      });
+      // Logged only: a different answer here would reveal that the account exists.
+      console.error('Error sending password reset email:', error)
+   }
+   return Response.json({ message: 'If an account exists for this email, we sent a link to reset the password.' })
+}
+
+// PATCH { token, password }: sets the new password from the emailed link.
+export async function PATCH(req: Request) {
+   const parsed = await parseBody(req, resetPasswordSchema)
+   if (!parsed.success) return badRequest(parsed.error)
+   if (!rateLimit(`reset-confirm:ip:${clientIp(req)}`, 20, HOUR)) return tooManyRequests()
+
+   const invalidLink = () =>
+      Response.json({ error: 'This reset link is invalid or has expired. Please request a new one.' }, { status: 400 })
+
+   try {
+      const claims = await readResetPasswordToken(parsed.data.token)
+      if (!claims) return invalidLink()
+      const [user] = await db
+         .select({ id: UserTable.id, password: UserTable.password, deprecated: UserTable.deprecated })
+         .from(UserTable)
+         .where(eq(UserTable.id, claims.userId))
+      // The fingerprint changes with the password, so a used link can't be replayed.
+      if (!user || user.deprecated || passwordFingerprint(user.password) !== claims.fingerprint) return invalidLink()
+
+      const hashedPassword = await bcrypt.hash(parsed.data.password, 10)
+      await db.update(UserTable).set({ password: hashedPassword }).where(eq(UserTable.id, user.id))
+      return Response.json({ message: 'Your password was changed. You can log in now.' })
+   } catch (error) {
+      console.error('Error resetting password:', error)
+      return Response.json({ error: 'Failed to reset the password.' }, { status: 500 })
    }
 }

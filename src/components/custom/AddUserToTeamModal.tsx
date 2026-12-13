@@ -1,4 +1,5 @@
 'use client'
+import type { PublicUser } from '@/features/auth'
 
 import React from 'react'
 import ModalLayout from './ModalLayout'
@@ -13,7 +14,6 @@ import { emailFormSchema } from './SingleTeamInfo'
 import { z } from 'zod'
 import useDebounce from '@/app/hooks/useDebounce'
 // import { useLoader } from '@/app/context/LoadingContext'
-import { UserTable } from '@/drizzle/schema'
 import SearchUserTile from './SearchUserTile'
 
 
@@ -29,12 +29,12 @@ type Props = {
    >
    closeModal: () => void
    submitFunction: (data: z.infer<typeof emailFormSchema>) => Promise<void>
-   members: typeof UserTable.$inferSelect[]
+   members: PublicUser[]
    teamId: string
 }
 const AddUserToTeamModal = ({ form, closeModal, submitFunction, members, teamId }: Props) => {
 
-   const [usersToFind, setUsersToFind] = React.useState<typeof UserTable.$inferSelect[]>([])
+   const [usersToFind, setUsersToFind] = React.useState<PublicUser[]>([])
    // const { hideLoader, showLoader } = useLoader()
    const inputRef = React.useRef<HTMLInputElement>(null)
    const handleInputChange = () => {
@@ -60,7 +60,7 @@ const AddUserToTeamModal = ({ form, closeModal, submitFunction, members, teamId 
 
          const { users } = await response.json()
          const filteredUsers = users.filter(
-            (user : typeof UserTable.$inferSelect) => !members.some(member => member.id === user.id)
+            (user : PublicUser) => !members.some(member => member.id === user.id)
          )
          setUsersToFind(filteredUsers)
       } catch (error) {

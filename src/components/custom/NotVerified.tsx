@@ -4,44 +4,26 @@ import Underline from './Underline'
 import { toast } from 'react-toastify'
 
 type Props = {
-   id: string
    email: string
+   linkFailed?: boolean
 }
 
-const NotVerified = ({ id, email }: Props) => {
+const NotVerified = ({ email, linkFailed }: Props) => {
    const router = useRouter()
    const handleRefresh = () => {
       router.refresh()
    }
    const handleResend = async () => {
-      
-      const BASEURL = process.env.NEXT_PUBLIC_BASE_URL
-      console.log(BASEURL)
-      const html = `
-            <div>
-               <h1>Welcome to Task Manager</h1>
-               <p>Click the link below to verify your account:</p>
-               <a href="${BASEURL}/api/v1/auth/verify?id=${id}">Verify Account</a>
-            `
       try {
-
-         const res = await fetch('/api/v1/auth/send-email', {
-            method: 'POST',
-            headers: {
-               'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-               email,
-               subject: 'Verify your account',
-               html,
-            }),
-         })
+         // The server builds the email and link itself, only for the logged-in user.
+         const res = await fetch('/api/v1/auth/resend-verification', { method: 'POST' })
+         const data = await res.json().catch(() => ({}))
          if (!res.ok) {
-            throw new Error('Failed to send email')
+            throw new Error(data.error ?? 'Failed to send email')
          }
-         toast.success('Verification email sent successfully')
+         toast.success(data.message ?? 'Verification email sent successfully')
       } catch (error) {
-         toast.error('Error sending email. Please try again later: ' + error)
+         toast.error(error instanceof Error ? error.message : 'Error sending email. Please try again later.')
       }
    }
 
@@ -51,8 +33,13 @@ const NotVerified = ({ id, email }: Props) => {
             <h1 className='text-center text-3xl font-bold'>
                Verification Required
             </h1>
+            {linkFailed && (
+               <p role='alert' className='text-center text-lg font-semibold'>
+                  That verification link is invalid or has expired. Please request a new one below.
+               </p>
+            )}
             <p className='text-center text-lg'>
-               Please verify your email address to access this page.
+               Please verify your email address <strong>{email}</strong> to access this page.
             </p>
             <p className='text-center text-lg'>
                If you haven&apos;t received the verification email, please check

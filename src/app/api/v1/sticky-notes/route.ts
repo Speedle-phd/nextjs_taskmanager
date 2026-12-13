@@ -1,62 +1,54 @@
-import { db } from "@/drizzle/db"
-import { StickyNotesTable } from "@/drizzle/schema"
-import { serverAuth } from "@/features/auth"
-import { eq } from "drizzle-orm"
+import { and, eq } from 'drizzle-orm'
+import { z } from 'zod'
+import { getSessionUserId } from '../../../../../lib/session'
+import { db } from '@/drizzle/db'
+import { StickyNotesTable } from '@/drizzle/schema'
+import { badRequest, notFound, parseBody, unauthorized } from '@/features/auth'
 
+const createSchema = z.object({
+   title: z.string().trim().min(1, 'Title is required').max(200),
+   priority: z
+      .string()
+      .transform((v) => v.toUpperCase())
+      .pipe(z.enum(['LOW', 'MEDIUM', 'HIGH'], { message: 'Priority must be LOW, MEDIUM, or HIGH' })),
+   dueDate: z
+      .union([z.string(), z.null()])
+      .optional()
+      .refine((v) => !v || !Number.isNaN(new Date(v).getTime()), 'Invalid due date format'),
+})
 
-export async function POST(req: Request){
-   const userId = await serverAuth()
-   if (!userId) {
-      return new Response('Unauthorized', { status: 401 })
-   }
-   const body = await req.json() as (typeof StickyNotesTable.$inferInsert)
-   const { title, priority, dueDate } = body
-   if (!title || !priority) {
-      return new Response('Title and priority are required', { status: 400 })
-   }
-   const allowedPriorities = ["LOW", "MEDIUM", "HIGH"] as const;
-   const normalizedPriority = priority.toUpperCase();
-   if (!allowedPriorities.includes(normalizedPriority as (typeof allowedPriorities)[number])) {
-      return new Response('Priority must be LOW, MEDIUM, or HIGH', { status: 400 })
-   }
+export async function POST(req: Request) {
+   const userId = await getSessionUserId()
+   if (!userId) return unauthorized()
+   const parsed = await parseBody(req, createSchema)
+   if (!parsed.success) return badRequest(parsed.error)
+
    try {
-      const newStickyNote = {
-         title,
-         priority: normalizedPriority as "LOW" | "MEDIUM" | "HIGH",
-         dueDate: dueDate ? new Date(dueDate) : null,
-         userId: userId as string
-      }
-      const db_res = await db.insert(StickyNotesTable).values(newStickyNote).returning()
-
-      if (db_res.length === 0) {
-         return new Response('Failed to add sticky note', { status: 500 })
-      }
-
-      return new Response("Sticky Note added successfully", { status: 201 })
+      const { title, priority, dueDate } = parsed.data
+      await db.insert(StickyNotesTable).values({ title, priority, dueDate: dueDate ? new Date(dueDate) : null, userId })
+      return Response.json({ message: 'Sticky Note added successfully' }, { status: 201 })
    } catch (error) {
       console.error('Error adding sticky note:', error)
-      return new Response('Internal Server Error', { status: 500 })
+      return Response.json({ error: 'Internal Server Error' }, { status: 500 })
    }
 }
 
 export async function DELETE(req: Request) {
-   const userId = await serverAuth()
-   if (!userId) {
-      return new Response('Unauthorized', { status: 401 })
-   }
-   const body = await req.json() as { id: string }
-   const { id } = body
-   if (!id) {
-      return new Response('Sticky note ID is required', { status: 400 })
-   }
+   const userId = await getSessionUserId()
+   if (!userId) return unauthorized()
+   const parsed = await parseBody(req, z.object({ id: z.string().uuid('Invalid id') }))
+   if (!parsed.success) return badRequest(parsed.error)
+
    try {
-      const deletedNote = await db.delete(StickyNotesTable).where(eq(StickyNotesTable.id, id)).returning()
-      if (deletedNote.length === 0) {
-         return new Response('Sticky note not found', { status: 404 })
-      }
-      return new Response('Sticky note deleted successfully', { status: 200 })
+      // Only the owner's note (this used to delete anyone's note by id).
+      const deleted = await db
+         .delete(StickyNotesTable)
+         .where(and(eq(StickyNotesTable.id, parsed.data.id), eq(StickyNotesTable.userId, userId)))
+         .returning({ id: StickyNotesTable.id })
+      if (deleted.length === 0) return notFound('Sticky note not found')
+      return Response.json({ message: 'Sticky note deleted successfully' })
    } catch (error) {
       console.error('Error deleting sticky note:', error)
-      return new Response('Internal Server Error', { status: 500 })
+      return Response.json({ error: 'Internal Server Error' }, { status: 500 })
    }
 }

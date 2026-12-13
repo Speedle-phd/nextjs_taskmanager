@@ -1,49 +1,39 @@
-import { db } from "@/drizzle/db"
-import { serverAuth } from "@/features/auth"
-import { and, sql } from "drizzle-orm"
+import { and, asc, eq, ilike, sql } from 'drizzle-orm'
+import { z } from 'zod'
+import { getSessionUserId } from '../../../../../lib/session'
+import { db } from '@/drizzle/db'
+import { UserTable } from '@/drizzle/schema'
+import { parseBody, publicUserColumns, unauthorized } from '@/features/auth'
 
-//get users with search term
+const searchSchema = z.object({ searchTerm: z.string().trim().max(100).optional() })
+
+// POST { searchTerm }: up to 5 visible users whose full name matches. Public fields only.
 export async function POST(req: Request) {
+   const userId = await getSessionUserId()
+   if (!userId) return unauthorized()
+
+   const parsed = await parseBody(req, searchSchema)
+   const searchTerm = parsed.success ? parsed.data.searchTerm ?? '' : ''
+   if (searchTerm.length < 2) return Response.json({ users: [] })
+
    try {
-      const id = await serverAuth()
-      if (id instanceof Response) {
-         return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401 })
-      }
-
-      const data = await req.json()
-
-      const { searchTerm } = data
-      if ( searchTerm === undefined || searchTerm === '' || searchTerm.length < 2) {
-         return new Response(JSON.stringify({ users:[] }), {
-            status: 200,
-            headers: {
-               'Content-Type': 'application/json',
-            },
-         })
-      }
-      //combine fname with lname and search for it
-      const users = await db.query.UserTable.findMany({
-         where: (user, { ilike }) => and(user.visible, (ilike(sql`concat(${user.fname}, ' ', ${user.lname})`, `%${searchTerm}%`))),
-         orderBy: (user, { asc }) => [asc(user.email)],
-         limit: 5,
-         
-      })
-
-      return new Response(JSON.stringify({ users }), {
-         status: 200,
-         headers: {
-            'Content-Type': 'application/json',
-         },
-      })
-
+      // Escape LIKE wildcards so "%" or "_" in the input match literally.
+      const pattern = `%${searchTerm.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
+      const users = await db
+         .select(publicUserColumns)
+         .from(UserTable)
+         .where(
+            and(
+               eq(UserTable.visible, true),
+               eq(UserTable.deprecated, false),
+               ilike(sql`concat(${UserTable.fname}, ' ', ${UserTable.lname})`, pattern)
+            )
+         )
+         .orderBy(asc(UserTable.email))
+         .limit(5)
+      return Response.json({ users })
    } catch (error) {
-      console.error( error)
-      return new Response(JSON.stringify({ error: 'Failed to fetch users' }), {
-         status: 500,
-         headers: {
-            'Content-Type': 'application/json',
-         },
-      })
+      console.error('Error searching users:', error)
+      return Response.json({ error: 'Failed to fetch users' }, { status: 500 })
    }
-
 }

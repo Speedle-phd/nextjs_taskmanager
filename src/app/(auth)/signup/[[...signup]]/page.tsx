@@ -2,8 +2,7 @@
 
 import FormControl from '@/components/custom/FormControl'
 import { Button } from '@/components/ui/button'
-import { T_errors } from '@/features/auth'
-import { FormState, signupSchema } from '@/zod/auth'
+import { FormState, signupSchema, T_errors } from '@/zod/auth'
 import { useRouter } from 'next/navigation'
 import { useActionState, useEffect } from 'react'
 import { toast } from 'react-toastify'

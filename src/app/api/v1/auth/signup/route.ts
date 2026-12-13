@@ -1,61 +1,60 @@
-import { NextResponse } from 'next/server'
-
 import bcrypt from 'bcrypt'
-import { createJwtToken } from '../../../../../../lib/session'
-import { sendMail } from '../../../../../../lib/email'
+import { eq } from 'drizzle-orm'
+import { startSession } from '../../../../../../lib/session'
+import { sendVerificationEmail } from '../../../../../../lib/email'
+import { signVerifyEmailToken } from '../../../../../../lib/authTokens'
+import { clientIp, rateLimit, tooManyRequests } from '../../../../../../lib/rateLimit'
 import { db } from '@/drizzle/db'
 import { UserTable } from '@/drizzle/schema'
-
-
+import { badRequest, emailMatches, parseBody } from '@/features/auth'
+import { signupSchema } from '@/zod/auth'
 
 export async function POST(request: Request) {
    try {
-      // Extract necessary fields from the request body
-      const { email, password, confirmPassword } = await request.json()
+      if (!rateLimit(`signup:ip:${clientIp(request)}`, 10, 60 * 60 * 1000)) return tooManyRequests()
 
-      if (!confirmPassword || !email || !password) {
-         return NextResponse.json(
-            { error: 'Missing required fields' },
-            { status: 400 }
-         )
+      const parsed = await parseBody(request, signupSchema)
+      if (!parsed.success) return badRequest(parsed.error)
+      const email = parsed.data.email.toLowerCase()
+      const hashedPassword = await bcrypt.hash(parsed.data.password, 10)
+
+      const [existing] = await db
+         .select({ id: UserTable.id, deprecated: UserTable.deprecated })
+         .from(UserTable)
+         .where(emailMatches(email))
+
+      // An active account is never touched here (this used to overwrite its password).
+      // App choice: say so plainly, since the form logs the new user in right away.
+      if (existing && !existing.deprecated) {
+         return Response.json({ error: 'An account with this email already exists. Please log in.' }, { status: 409 })
       }
 
-      const hashedPassword = await bcrypt.hash(password, 10)
+      // A deleted account may sign up again: it starts over unverified.
+      const [user] = existing
+         ? await db
+              .update(UserTable)
+              .set({ password: hashedPassword, deprecated: false, deprecatedAt: null, verified: false })
+              .where(eq(UserTable.id, existing.id))
+              .returning({ id: UserTable.id, email: UserTable.email })
+         : await db
+              .insert(UserTable)
+              .values({ email, password: hashedPassword, deprecated: false })
+              .returning({ id: UserTable.id, email: UserTable.email })
 
+      await startSession(user.id)
 
-      const [newUser] = await db.insert(UserTable).values({deprecated: false, email, password: hashedPassword}).returning().onConflictDoUpdate({
-         target: UserTable.email,
-         set: {deprecated: false, password: hashedPassword},
-      })
+      // The account exists either way; a failed email can be resent from the "not verified" page.
+      let emailSent = true
+      try {
+         await sendVerificationEmail(user.email, await signVerifyEmailToken(user.id, user.email))
+      } catch (error) {
+         emailSent = false
+         console.error('Signup: verification email failed:', error)
+      }
 
-
-      //create session
-      const secret = new TextEncoder().encode(process.env.JWT_SECRET!)
-      await createJwtToken(newUser.id, secret)
-      // send email to user to verify their account
-      const { id, email: userEmail } = newUser
-      const html = `
-      <div>
-         <h1>Welcome to Task Manager</h1>
-         <p>Click the link below to verify your account:</p>
-         <a href="${process.env.BASE_URL}/api/v1/auth/verify?id=${id}">Verify Account</a>
-      `
-      await sendMail(
-         userEmail!,
-         'Verify your account',
-         html
-      )
-      
-
-      return NextResponse.json(
-         { message: 'User signed up successfully' },
-         { status: 201 }
-      )
+      return Response.json({ message: 'User signed up successfully', emailSent }, { status: 201 })
    } catch (error) {
       console.error('Error during signup:', error)
-      return NextResponse.json(
-         { error: 'Internal Server Error' },
-         { status: 500 }
-      )
+      return Response.json({ error: 'Internal Server Error' }, { status: 500 })
    }
 }

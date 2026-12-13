@@ -1,30 +1,22 @@
-import { NextResponse } from "next/server"
-import { redirect } from "next/navigation"
-import { db } from "@/drizzle/db"
-import { UserTable } from "@/drizzle/schema"
-import { eq } from "drizzle-orm"
+import { and, eq } from 'drizzle-orm'
+import { redirect } from 'next/navigation'
+import { readVerifyEmailToken } from '../../../../../../lib/authTokens'
+import { db } from '@/drizzle/db'
+import { UserTable } from '@/drizzle/schema'
 
-export async function GET(request: Request){
-   //get the jwt from the params
-   const { searchParams } = new URL(request.url)
-   const id = searchParams.get('id')
-   if (!id) {
-      return NextResponse.json(
-         { error: 'Missing required fields' },
-         { status: 400 }
-      )
-   }
-   //verify the user
+// Opened from the verification email: GET /api/v1/auth/verify?token=...
+export async function GET(request: Request) {
+   const token = new URL(request.url).searchParams.get('token')
+   const claims = token ? await readVerifyEmailToken(token) : null
 
-   const db_res = await db.update(UserTable).set({verified: true}).where(eq(UserTable.id, id)).returning()
+   // Only verifies the address the link was sent to (an email change in between makes old links useless).
+   const updated = claims
+      ? await db
+           .update(UserTable)
+           .set({ verified: true })
+           .where(and(eq(UserTable.id, claims.userId), eq(UserTable.email, claims.email), eq(UserTable.deprecated, false)))
+           .returning({ id: UserTable.id })
+      : []
 
-
-   if (!db_res) {
-      return NextResponse.json(
-         { error: 'User not found' },
-         { status: 404 }
-      )
-   }
-   return redirect(`${process.env.BASE_URL}/`)
-
+   redirect(updated.length > 0 ? '/' : '/?verification=failed')
 }

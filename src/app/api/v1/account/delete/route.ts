@@ -1,42 +1,26 @@
-import { cookies } from "next/headers"
-import { getUserIdFromToken } from "../../../../../../lib/session"
+import { eq } from 'drizzle-orm'
+import { endSession, getSessionUserId } from '../../../../../../lib/session'
+import { db } from '@/drizzle/db'
+import { UserTable } from '@/drizzle/schema'
+import { notFound, unauthorized } from '@/features/auth'
 
-import { db } from "@/drizzle/db"
-import { UserTable } from "@/drizzle/schema"
-
-export async function DELETE(){
+export async function DELETE() {
    try {
-         const cookieStore = await cookies()
-         const token = cookieStore.get('task_manager_token')
-         if (!token) {
-            return new Response('Unauthorized', { status: 401 })
-         }
-         
-         const userId = await getUserIdFromToken(token)
+      const userId = await getSessionUserId()
+      if (!userId) return unauthorized()
 
-         if (!userId) {
-            return new Response('Unauthorized', { status: 401 })
-         }
+      // Only the logged-in user's row (this update used to have no WHERE and hit every account).
+      const deleted = await db
+         .update(UserTable)
+         .set({ deprecated: true, deprecatedAt: new Date(), verified: false, password: null })
+         .where(eq(UserTable.id, userId))
+         .returning({ id: UserTable.id })
+      if (deleted.length === 0) return notFound('User not found')
 
-         const db_res = await db.update(UserTable).set({
-            deprecated: true,
-            deprecatedAt: new Date(),
-            verified: false,
-            password: null,
-         })
-         if (!db_res) {
-            return new Response('User not found', { status: 404 })
-         }
-         cookieStore.delete('task_manager_token') // Delete the token cookie
-         return new Response('Account deleted successfully', { status: 200 })
-
-
+      await endSession()
+      return Response.json({ message: 'Account deleted successfully' })
    } catch (error) {
-      console.error('Error deleting account:', error);
-      return new Response(JSON.stringify({ error: 'Failed to delete the account' }), {
-         status: 500,
-         headers: {
-            'Content-Type': 'application/json',
-         },
-   })}
+      console.error('Error deleting account:', error)
+      return Response.json({ error: 'Failed to delete the account' }, { status: 500 })
+   }
 }

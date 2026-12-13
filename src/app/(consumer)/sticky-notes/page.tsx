@@ -6,7 +6,7 @@ import { db } from '@/drizzle/db'
 import { StickyNotesTable } from '@/drizzle/schema'
 import React from 'react'
 import { eq } from 'drizzle-orm'
-import { serverAuth } from '@/features/auth'
+import { getSessionUserId } from '../../../../lib/session'
 import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 
@@ -19,8 +19,7 @@ const caveatFont = Caveat({
 
 const StickyNotePage = async () => {
    let stickyNotes: (typeof StickyNotesTable.$inferInsert)[] = []
-   const authResult = await serverAuth()
-   const userId = typeof authResult === 'string' ? authResult : undefined
+   const userId = await getSessionUserId()
    if (!userId) {
       return <div className='container mx-auto w-[clamp(20rem,80vw,70rem)] p-4 border-2 shadow-2xl my-2 min-h-[90dvh]'>Unauthorized</div>
    }

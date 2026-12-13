@@ -1,97 +1,75 @@
+import { and, eq } from 'drizzle-orm'
+import { z } from 'zod'
+import { getSessionUserId } from '../../../../../../lib/session'
 import { db } from '@/drizzle/db'
 import { UserTable, UserTeamTable } from '@/drizzle/schema'
-import { serverAuth } from '@/features/auth'
-import { and, eq } from 'drizzle-orm'
+import {
+   badRequest,
+   emailMatches,
+   forbidden,
+   getLedTeam,
+   isTeamMember,
+   notFound,
+   parseBody,
+   unauthorized,
+   uuid,
+} from '@/features/auth'
 
+// POST { email, teamId }: the team leader adds a user by email.
 export async function POST(req: Request) {
-   try {
-      await serverAuth()
-      const data = await req.json()
-      const email = data.email
+   const userId = await getSessionUserId()
+   if (!userId) return unauthorized()
+   const parsed = await parseBody(req, z.object({ email: z.string().trim().email('Invalid email address'), teamId: uuid }))
+   if (!parsed.success) return badRequest(parsed.error)
 
-      const addedUser = await db
-         .select()
+   try {
+      const team = await getLedTeam(userId, parsed.data.teamId)
+      if (!team) return notFound('Team not found')
+
+      const [user] = await db
+         .select({ id: UserTable.id })
          .from(UserTable)
-         .where(eq(UserTable.email, email))
-      if (addedUser.length === 0) {
-         return new Response(JSON.stringify({ error: 'User not found' }), {
-            status: 404,
-            headers: {
-               'Content-Type': 'application/json',
-            },
-         })
-      }
-      const userId = addedUser[0].id
-      const db_res = await db
+         .where(and(emailMatches(parsed.data.email), eq(UserTable.deprecated, false)))
+      if (!user) return notFound('User not found')
+
+      const added = await db
          .insert(UserTeamTable)
-         .values({
-            userId: userId,
-            teamId: data.teamId,
-         })
+         .values({ userId: user.id, teamId: team.id })
          .onConflictDoNothing()
          .returning()
-      if (db_res.length === 0) {
-         return new Response(
-            JSON.stringify({ error: 'Failed to add user to team' }),
-            {
-               status: 500,
-               headers: {
-                  'Content-Type': 'application/json',
-               },
-            }
-         )
-      }
-
-      return new Response(JSON.stringify({message: "User added to team successfully"}), {
-         status: 200,
-      })
+      if (added.length === 0) return Response.json({ error: 'This user is already in the team' }, { status: 409 })
+      return Response.json({ message: 'User added to team successfully' })
    } catch (error) {
       console.error('Error adding user to team:', error)
-      return new Response(JSON.stringify({ error: 'Internal Server Error' }), {
-         status: 500,
-         headers: {
-            'Content-Type': 'application/json',
-         },
-      })
+      return Response.json({ error: 'Internal Server Error' }, { status: 500 })
    }
 }
 
+// DELETE { teamId, userId }: the leader removes a member, or a member leaves (removes themselves).
 export async function DELETE(req: Request) {
-   try {
-      await serverAuth()
-      const data = await req.json()
-      const teamId = data.teamId
-      const userId = data.userId
+   const sessionUserId = await getSessionUserId()
+   if (!sessionUserId) return unauthorized()
+   const parsed = await parseBody(req, z.object({ teamId: uuid, userId: uuid }))
+   if (!parsed.success) return badRequest(parsed.error)
+   const { teamId, userId: memberId } = parsed.data
 
-      const db_res = await db
-         .delete(UserTeamTable)
-         .where(and(eq(UserTeamTable.userId, userId), eq(UserTeamTable.teamId, teamId)))
-         .returning()
-      if (db_res.length === 0) {
-         return new Response(
-            JSON.stringify({ error: 'Failed to remove user from team' }),
-            {
-               status: 500,
-               headers: {
-                  'Content-Type': 'application/json',
-               },
-            }
-         )
+   try {
+      if (!(await isTeamMember(sessionUserId, teamId))) return notFound('Team not found')
+      const ledTeam = await getLedTeam(sessionUserId, teamId)
+      const leaving = memberId === sessionUserId
+      if (!leaving && !ledTeam) return forbidden('Only the team leader can remove other members')
+      if (leaving && ledTeam) {
+         return badRequest('The team leader cannot leave the team. Delete the team instead.')
       }
 
-      return new Response(
-         JSON.stringify({ message: 'User removed from team successfully' }),
-         {
-            status: 200,
-         }
-      )
+      const removed = await db
+         .delete(UserTeamTable)
+         .where(and(eq(UserTeamTable.userId, memberId), eq(UserTeamTable.teamId, teamId)))
+         .returning()
+      if (removed.length === 0) return notFound('Member not found')
+      return Response.json({ message: leaving ? 'You left the team' : 'User removed from team successfully' })
    } catch (error) {
       console.error('Error removing user from team:', error)
-      return new Response(JSON.stringify({ error: 'Internal Server Error' }), {
-         status: 500,
-         headers: {
-            'Content-Type': 'application/json',
-         },
-      })
+      return Response.json({ error: 'Internal Server Error' }, { status: 500 })
    }
 }

@@ -1,6 +1,7 @@
 
 import { db } from '@/drizzle/db'
 import { UserTable } from '@/drizzle/schema'
+import { publicUserColumns } from '@/features/auth'
 import { eq } from 'drizzle-orm'
 import React from 'react'
 import { Card } from '../ui/card'
@@ -13,7 +14,7 @@ type Props = {
 }
 const TeamTile = async({name,id,teamLeader,description}:Props) => {
    try {
-      const teamLeaderData = await db.select().from(UserTable).where(eq(UserTable.id, teamLeader))
+      const teamLeaderData = await db.select(publicUserColumns).from(UserTable).where(eq(UserTable.id, teamLeader))
 
       if (teamLeaderData.length > 0) {
          teamLeader = teamLeaderData[0].fname + " " + teamLeaderData[0].lname || 'Unknown Leader'
