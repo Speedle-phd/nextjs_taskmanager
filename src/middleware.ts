@@ -39,20 +39,26 @@ export async function middleware(req: NextRequest) {
       }
       // Check if the user is verified
       
-      const db_res_verified = await fetch(`${process.env.BASE_URL}/api/v1/user/verified`, {
+      // Calls this server directly, not through the public BASE_URL: from inside the container
+      // that goes through the reverse proxy, which may refuse it (403) or be unreachable.
+      const internalUrl = process.env.INTERNAL_URL ?? `http://127.0.0.1:${process.env.PORT ?? 3000}`
+      const db_res_verified = await fetch(`${internalUrl}/api/v1/user/verified`, {
          method: "GET",
          headers: {
             'x-user-id': payload.userId as string,
          }
       })
 
-      if( !db_res_verified && path !== "/") {
-         console.error('Failed to fetch verification status')
-         return NextResponse.redirect(new URL('/', req.url))
-      }
-      const {verified} = await db_res_verified.json()
-      if (!verified && path !== '/') {
-         return NextResponse.redirect(new URL('/', req.url))
+      if (!db_res_verified.ok) {
+         console.error(`Failed to fetch verification status: HTTP ${db_res_verified.status}`)
+         if (path !== "/") {
+            return NextResponse.redirect(new URL('/', req.url))
+         }
+      } else {
+         const {verified} = await db_res_verified.json()
+         if (!verified && path !== '/') {
+            return NextResponse.redirect(new URL('/', req.url))
+         }
       }
       //refresh token
       await createJwtToken(payload.userId as string, new TextEncoder().encode(process.env.JWT_SECRET!))
