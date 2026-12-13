@@ -15,6 +15,13 @@
       "when": 1750393786343,
       "tag": "0001_remarkable_gabe_jones",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797182319292,
+      "tag": "0002_bored_unus",
+      "breakpoints": true
     }
   ]
 }
