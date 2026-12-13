@@ -1,6 +1,12 @@
+# Production stack (DEPLOY.md). Settings come from .env next to this file (never committed).
+#
+# Image: CI pushes one for every commit on main (.github/workflows/ci.yml).
+# TASKMANAGER_TAG picks the version (a commit SHA, or "main" = newest); the deploy sets it.
+# `docker compose up -d --build` still builds it on the server from the source instead.
 services:
   nextjs_prod:
     container_name: taskmanager
+    image: ${TASKMANAGER_IMAGE:-ghcr.io/speedle-phd/taskmanager}:${TASKMANAGER_TAG:-main}
     build:
       context: .
       dockerfile: Dockerfile.prod
@@ -8,7 +14,8 @@ services:
     ports:
       - "8083:3000"
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     # command: ["/bin/sleep", "3600"]
     env_file:
       - .env
@@ -16,7 +23,16 @@ services:
       # Override DATABASE_URL to use internal Docker network
       DATABASE_URL: "postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/postgres"
     restart: unless-stopped
+    # The deploy waits for "healthy" (`up --wait`) and rolls back otherwise.
+    # /api/v1/test answers 200 without login (the middleware skips /api).
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/test').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
+  # Never pulled or upgraded by a deploy (deploy/deploy.sh): database upgrades are done by hand.
   db:
     image: postgres
     ports:
@@ -29,6 +45,11 @@ services:
     volumes:
       - taskmanager_pgdata:/var/lib/postgresql/data
     restart: always
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 volumes:
   taskmanager_pgdata:
 

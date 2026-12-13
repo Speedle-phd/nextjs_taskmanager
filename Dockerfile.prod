@@ -16,7 +16,9 @@
 
 # Production Stage 
 
-FROM node:24-alpine
+# Pinned by digest; Dependabot proposes updates (.github/dependabot.yml).
+# Keep the Node major in step with node-version in .github/workflows/ci.yml.
+FROM node:24.23.0-alpine3.24@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c
 
 WORKDIR /app
 
@@ -26,7 +28,14 @@ RUN npm ci
 
 COPY . .
 
-RUN npm run build
+# `next build` imports the route modules, and src/drizzle/env.ts validates the environment on
+# import. The real values come from .env on the server at start; these placeholders exist only
+# for this RUN step (not ENV), so they are not part of the running container's environment.
+# .dockerignore keeps .env out of the image: CI pushes it to a public registry.
+RUN DATABASE_URL=postgres://build:build@127.0.0.1:5432/build \
+    JWT_SECRET=build-placeholder \
+    EMAIL_TOKEN=build-placeholder \
+    npm run build
 
 # Copy the built artifacts from the builder stage
 # COPY --from=builder /app/.next/standalone ./

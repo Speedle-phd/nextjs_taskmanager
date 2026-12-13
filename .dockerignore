@@ -1,0 +1,11 @@
+# Keeps secrets and local build output out of the image. The image is pushed to a public
+# registry by CI, so .env must never be copied in (settings come from .env on the server at start).
+.env*
+.git
+node_modules
+.next
+out
+coverage
+*.log
+# Local Prisma output (gitignored, unused)
+src/app/generated

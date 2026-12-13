@@ -1,0 +1,33 @@
+# Weekly version updates as pull requests. Every merged PR deploys to production (push to main),
+# so updates are grouped to keep the number of deploys low, and nothing merges automatically.
+# Majors (Next, React, Zod, …) arrive as separate PRs: read the changelog before merging.
+# cooldown: releases younger than 7 days are skipped (time for bad releases to be pulled).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: '/'
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    commit-message: { prefix: 'deps' }
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-patch: { update-types: [minor, patch] }
+
+  # The base image in Dockerfile.prod (tag + digest). Majors stay manual: CI and the image
+  # must move to a new Node version together (ci.yml node-version).
+  - package-ecosystem: docker
+    directory: '/'
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    commit-message: { prefix: 'deps(docker)' }
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directory: '/'
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    commit-message: { prefix: 'deps(actions)' }
+    groups:
+      actions: { patterns: ['*'] }
