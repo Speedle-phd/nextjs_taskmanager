@@ -34,7 +34,7 @@
     "dotenv": "^16.5.0",
     "drizzle-orm": "^0.45.4",
     "jose": "^6.3.0",
-    "lucide-react": "^0.509.0",
+    "lucide-react": "^1.88.0",
     "mailersend": "^2.5.0",
     "net": "^1.0.2",
     "next": "^15.5.20",
