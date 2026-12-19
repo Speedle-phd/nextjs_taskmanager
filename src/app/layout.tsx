@@ -1,13 +1,23 @@
 import type { Metadata } from 'next'
-import { Caveat, Plus_Jakarta_Sans } from 'next/font/google'
+import localFont from 'next/font/local'
 import './globals.css'
 import { ThemeProvider } from '@/components/theme-provider'
 import { LoaderProvider } from './context/LoadingContext'
 import { UserProvider } from './context/UserContext'
 
-// Self-hosted at build time by next/font (no request to Google from the browser).
-const jakarta = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-jakarta', display: 'swap' })
-const caveat = Caveat({ subsets: ['latin'], variable: '--font-caveat', weight: ['500', '700'], display: 'swap' })
+// From npm packages, not next/font/google: that downloads them in every build, which fails when Google doesn't answer.
+const jakarta = localFont({
+   src: '../../node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2',
+   variable: '--font-jakarta',
+   weight: '200 800',
+   display: 'swap',
+})
+const caveat = localFont({
+   src: '../../node_modules/@fontsource-variable/caveat/files/caveat-latin-wght-normal.woff2',
+   variable: '--font-caveat',
+   weight: '400 700',
+   display: 'swap',
+})
 
 export const metadata: Metadata = {
    title: { default: 'Task Manager', template: '%s · Task Manager' },
