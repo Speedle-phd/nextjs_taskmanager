@@ -148,7 +148,7 @@ const DashboardView = ({ tasks, firstName }: { tasks: DashboardTask[]; firstName
                                  className='-mx-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-md px-2 py-3 hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50'
                               >
                                  <span className='min-w-0 flex-1 basis-48'>
-                                    <span className='block font-medium break-words'>{t.title}</span>
+                                    <span className='block font-medium wrap-break-word'>{t.title}</span>
                                     <span className='block text-xs text-muted-foreground'>
                                        {task?.teamName ? `Team · ${task.teamName}` : 'Personal'}
                                     </span>
