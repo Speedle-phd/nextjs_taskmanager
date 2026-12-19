@@ -10,6 +10,7 @@ export async function DELETE() {
       if (!userId) return unauthorized()
 
       // Only the logged-in user's row (this update used to have no WHERE and hit every account).
+      // oidcSubject stays, so a later Pocket ID login is refused instead of creating a new account.
       const deleted = await db
          .update(UserTable)
          .set({ deprecated: true, deprecatedAt: new Date(), verified: false, password: null })

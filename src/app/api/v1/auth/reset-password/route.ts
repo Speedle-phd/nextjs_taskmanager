@@ -1,5 +1,5 @@
 import bcrypt from 'bcrypt'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNotNull } from 'drizzle-orm'
 import { sendPasswordResetEmail } from '../../../../../../lib/email'
 import {
    passwordFingerprint,
@@ -15,6 +15,7 @@ import { resetPasswordSchema, resetRequestSchema } from '@/zod/auth'
 const HOUR = 60 * 60 * 1000
 
 // POST { email }: emails a reset link. Same answer whether or not the account exists.
+// Accounts without a password log in with Pocket ID: a reset would get around its group check.
 export async function POST(req: Request) {
    const parsed = await parseBody(req, resetRequestSchema)
    if (!parsed.success) return badRequest('Please enter a valid email address')
@@ -27,7 +28,7 @@ export async function POST(req: Request) {
       const [user] = await db
          .select({ id: UserTable.id, email: UserTable.email, password: UserTable.password })
          .from(UserTable)
-         .where(and(emailMatches(email), eq(UserTable.deprecated, false)))
+         .where(and(emailMatches(email), eq(UserTable.deprecated, false), isNotNull(UserTable.password)))
       if (user) {
          await sendPasswordResetEmail(user.email, await signResetPasswordToken(user.id, user.password))
       }
@@ -55,7 +56,9 @@ export async function PATCH(req: Request) {
          .from(UserTable)
          .where(eq(UserTable.id, claims.userId))
       // The fingerprint changes with the password, so a used link can't be replayed.
-      if (!user || user.deprecated || passwordFingerprint(user.password) !== claims.fingerprint) return invalidLink()
+      if (!user?.password || user.deprecated || passwordFingerprint(user.password) !== claims.fingerprint) {
+         return invalidLink()
+      }
 
       const hashedPassword = await bcrypt.hash(parsed.data.password, 10)
       await db.update(UserTable).set({ password: hashedPassword }).where(eq(UserTable.id, user.id))

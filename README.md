@@ -2,7 +2,9 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
-First, run the development server:
+First, copy `.env.example` to `.env`, fill it in and create the tables (`npm run db:migrate`).
+`DATABASE_URL` must point to a database used only by this app.
+Then run the development server:
 
 ```bash
 npm run dev
@@ -25,7 +27,7 @@ This project uses [`next/font`](https://nextjs.org/docs/app/building-your-applic
 ```bash
 npx tsc --noEmit   # types
 npm run lint       # ESLint (flat config, eslint-config-next)
-npm test           # unit tests (Node's built-in test runner via tsx): session, email-link tokens, rate limit, task dates/filters, theme tokens
+npm test           # unit tests (Node's built-in test runner via tsx): session, email-link tokens, Pocket ID login, rate limit, task dates/filters, theme tokens
 ```
 
 CI runs all three on every push and pull request.
@@ -40,6 +42,30 @@ CI runs all three on every push and pull request.
 - Email verification and password reset use signed, expiring links (24 h / 30 min); a reset link stops
   working once the password has changed. Login, signup and reset are rate limited per IP and account
   (in memory, so per app instance).
+
+## Login with Pocket ID
+
+Optional, next to the password login (OpenID Connect: authorization code flow with PKCE, state and
+nonce). It is on when all three settings are in `.env`; otherwise the button and the settings section
+are hidden and the routes answer 404. Settings that are only partly there are named in the server log.
+
+| Setting | Value |
+|---|---|
+| `OIDC_ISSUER` | Address of Pocket ID, e.g. `https://id.speedle.dev` (https; http only for localhost) |
+| `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | From the client created in Pocket ID |
+| `BASE_URL` | Public address of this app; the callback and all redirects are built from it |
+
+- Callback address to register in Pocket ID: `<BASE_URL>/api/v1/auth/oidc/callback`. In development
+  that is `http://localhost:3001/api/v1/auth/oidc/callback`, with `BASE_URL=http://localhost:3001`.
+- Only members of the Pocket ID group `taskmanager-users` (exact name) can log in or connect.
+- An account is found by the permanent Pocket ID user id (`users.oidcSubject`), never by email. The
+  first login creates an account; if the email already has one, the person logs in with the password
+  and connects Pocket ID under Settings → Pocket ID.
+- Name and email are copied only when the account is created. Roles, teams and tasks stay in this app.
+- The group is checked at login. Someone removed from it stays logged in as long as they keep using
+  the app (the session is renewed), and an account that also has a password can still log in with that.
+- Accounts without a password can't get one through the password reset. A deleted account stays
+  closed for Pocket ID logins.
 
 ## Learn More
 

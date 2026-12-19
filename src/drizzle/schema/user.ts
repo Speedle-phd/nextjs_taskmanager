@@ -17,6 +17,8 @@ export const UserTable = pgTable('users', {
    lname: text(),
    role: userRoleEnum().notNull().default('user'),
    password: text(),
+   // Permanent Pocket ID user id (`sub` claim). Never sent to the browser; kept when the account is deleted.
+   oidcSubject: text().unique(),
    deprecated: boolean().default(false),
    deprecatedAt: timestamp({ withTimezone: true }),
    verified: boolean().default(false),

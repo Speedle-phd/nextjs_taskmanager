@@ -29,11 +29,17 @@ export async function POST(request: Request) {
          return Response.json({ error: 'An account with this email already exists. Please log in.' }, { status: 409 })
       }
 
-      // A deleted account may sign up again: it starts over unverified.
+      // A deleted account may sign up again: it starts over unverified and without its old Pocket ID connection.
       const [user] = existing
          ? await db
               .update(UserTable)
-              .set({ password: hashedPassword, deprecated: false, deprecatedAt: null, verified: false })
+              .set({
+                 password: hashedPassword,
+                 deprecated: false,
+                 deprecatedAt: null,
+                 verified: false,
+                 oidcSubject: null,
+              })
               .where(eq(UserTable.id, existing.id))
               .returning({ id: UserTable.id, email: UserTable.email })
          : await db

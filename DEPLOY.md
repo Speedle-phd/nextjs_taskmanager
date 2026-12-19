@@ -22,14 +22,14 @@ only run `deploy/deploy.sh`. The script:
 1. checks the commit is on `main` and that `/docker/taskmanager` has no changed files,
 2. backs up the database to `/docker/taskmanager-backups` (`pg_dump -Fc`, keeps the newest 14),
 3. checks out that commit in `/docker/taskmanager` (compose file and the script),
-4. pulls that commit's image and starts it, waiting up to 5 minutes for "healthy"
+4. pulls that commit's image and starts it (it applies open database migrations first), waiting up to 5 minutes for "healthy"
    (health check: `GET /api/v1/test`),
 5. on failure starts the previous version again (the job turns red),
 6. keeps the images of the current and the previous version, removes older ones.
 
 The deployed commit is in `/docker/taskmanager-backups/deployed-commit`. PostgreSQL is
-never pulled or upgraded by a deploy, and the deploy runs no migrations (see
-"Database schema").
+never pulled or upgraded by a deploy. Database migrations run when the new version starts
+(see "Database schema").
 
 Dependabot (`.github/dependabot.yml`) opens weekly PRs for npm packages, the Node base
 image and the GitHub Actions. **Merging one deploys it.** Nothing merges automatically.
@@ -118,17 +118,37 @@ docker compose exec -T db pg_restore -U postgres -d postgres --clean --if-exists
 docker compose start nextjs_prod
 ```
 
+## Login with Pocket ID
+
+Optional; how it works is in [README.md](README.md#login-with-pocket-id). Do this in order:
+
+1. **In Pocket ID**, create the group `taskmanager-users` and add the people who may use the app. Create
+   an OIDC client with the callback address `<BASE_URL>/api/v1/auth/oidc/callback` (`BASE_URL` as in the
+   server's `.env`, the public https address), and allow the group for that client.
+2. **In `/docker/taskmanager/.env`**, set `OIDC_ISSUER=https://id.speedle.dev`, `OIDC_CLIENT_ID` and
+   `OIDC_CLIENT_SECRET`. The next deploy picks them up; without one, recreate the container:
+   `sudo -u deploy -H bash -c 'cd /docker/taskmanager && docker compose up -d nextjs_prod'`.
+
+To turn it off again, remove the three settings and recreate the container. Accounts without a password
+can't log in until it is back on.
+
 ## Database schema
 
-The database schema was applied with `drizzle-kit push` (`npm run db:push`). The
-migration files in `src/drizzle` only cover the first table, so the deploy does **not**
-run `drizzle-kit migrate`. After a deploy that changes `src/drizzle/schema`, apply the
-new schema from the running container (it has drizzle-kit, the schema and `DATABASE_URL`):
+Migrations run by themselves: the container applies the open ones from `src/drizzle` before the app
+starts (`scripts/migrate.mjs`, started in `Dockerfile.prod`). The deploy has made a database backup by
+then. If a migration fails, all of them are undone, the app doesn't start and the deploy goes back to
+the previous version; the reason is in the log of the deploy job.
 
-```bash
-sudo -u deploy -H bash -c 'cd /docker/taskmanager && docker compose exec nextjs_prod npx drizzle-kit push'
-```
+To change the schema:
 
-Until then the new code runs against the old schema, so keep changes backward compatible
-(new columns nullable or with defaults). Rolling back the code does not roll back the
-schema; restoring a backup does.
+1. edit `src/drizzle/schema`,
+2. run `npm run db:generate` and read the new `.sql` file (drizzle writes a rename as drop + add),
+3. run `npm run db:migrate` to apply it locally,
+4. commit the schema together with the new files in `src/drizzle`. CI fails when they are missing.
+
+Rolling back the code does not roll back the schema; restoring a backup does. So keep migrations backward
+compatible: new columns nullable or with defaults, and remove a column only in a later deploy than the
+code that used it.
+
+Production was first set up with `drizzle-kit push`, which keeps no history. The first start of the
+migration script records the migrations 0000-0002 as applied there. Don't use `db:push` on the server.

@@ -52,3 +52,4 @@ export const changePasswordSchema = z.object({
    currentPassword: z.string().min(1, 'Current password is required').max(256),
    password: passwordSchema,
 })
+export const connectPocketIdSchema = changePasswordSchema.pick({ currentPassword: true })

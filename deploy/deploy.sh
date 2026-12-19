@@ -13,7 +13,8 @@
 # 5. on failure start the previous version again
 # 6. keep the images of the current and previous version, remove older ones
 #
-# No migrations: the schema is applied by hand (DEPLOY.md, "Database schema").
+# Database migrations run in the new container before the app starts (DEPLOY.md, "Database schema").
+# If one fails, the container is not healthy and step 5 follows.
 #
 # Everything is inside main(), called on the last line: bash has read the whole function
 # before step 3 replaces this file with the new commit's version.

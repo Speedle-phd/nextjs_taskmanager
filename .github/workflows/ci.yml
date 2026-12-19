@@ -49,6 +49,14 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm run lint
       - run: npm test
+      # A schema change without its migration would start against a database that lacks it.
+      - name: Migrations match the schema
+        run: |
+          npx drizzle-kit generate
+          if [ -n "$(git status --porcelain src/drizzle)" ]; then
+            echo "::error::src/drizzle/schema changed without a migration: run 'npm run db:generate' and commit the files"
+            exit 1
+          fi
 
   # The production build. On pull requests it only builds (a broken `next build` fails the PR);
   # on main it pushes ghcr.io/<owner>/taskmanager tagged with the commit SHA (what the deploy

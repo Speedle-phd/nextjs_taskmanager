@@ -46,4 +46,5 @@ RUN DATABASE_URL=postgres://build:build@127.0.0.1:5432/build \
 
 EXPOSE 3000
 
-CMD ["npm", "start"]
+# Migrations first. If one fails the app does not start, and the deploy rolls back (deploy/deploy.sh).
+CMD ["sh", "-c", "node scripts/migrate.mjs && exec npm start"]
