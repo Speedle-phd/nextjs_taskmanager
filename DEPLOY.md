@@ -150,5 +150,5 @@ Rolling back the code does not roll back the schema; restoring a backup does. So
 compatible: new columns nullable or with defaults, and remove a column only in a later deploy than the
 code that used it.
 
-Production was first set up with `drizzle-kit push`, which keeps no history. The first start of the
-migration script records the migrations 0000-0002 as applied there. Don't use `db:push` on the server.
+Production was set up with `drizzle-kit push` after migration 0001, so its history ended there. The first
+start of the migration script records 0002 as applied, because its tables already exist. Don't use `db:push` on the server.

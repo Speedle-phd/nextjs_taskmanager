@@ -8,12 +8,12 @@ import postgres from 'postgres'
 
 const FOLDER = { migrationsFolder: 'src/drizzle' }
 // Databases set up with `drizzle-kit push` (production, until December 2026) have the tables of
-// 0000-0002 but no record of it. `when` of 0002_bored_unus in meta/_journal.json:
+// 0000-0002, but the history ends earlier (production: at 0001) or is empty. `when` of 0002_bored_unus in meta/_journal.json:
 const BASELINE = 1797182319292
 
 const sql = postgres(process.env.DATABASE_URL, { max: 1, onnotice: () => {} })
 
-/** Records 0000-0002 as applied when their tables are there but the migration history is empty. */
+/** Records the missing ones of 0000-0002 as applied when their tables are already there. */
 const adoptPushedDatabase = () =>
    sql.begin(async (tx) => {
       // The last column of 0002. Without it this is an empty or unknown database: leave it to migrate().
@@ -23,10 +23,10 @@ const adoptPushedDatabase = () =>
       if (!column) return
       await tx`create schema if not exists drizzle`
       await tx`create table if not exists drizzle.__drizzle_migrations (id serial primary key, hash text not null, created_at bigint)`
-      const [recorded] = await tx`select 1 from drizzle.__drizzle_migrations limit 1`
-      if (recorded) return
+      const [{ last }] = await tx`select coalesce(max(created_at), 0) as last from drizzle.__drizzle_migrations`
+      if (Number(last) >= BASELINE) return
       for (const { hash, folderMillis } of readMigrationFiles(FOLDER)) {
-         if (folderMillis > BASELINE) continue
+         if (folderMillis <= Number(last) || folderMillis > BASELINE) continue
          await tx`insert into drizzle.__drizzle_migrations (hash, created_at) values (${hash}, ${folderMillis})`
       }
       console.log('Migrations: existing database adopted')
