@@ -1,0 +1,12 @@
+# How the server deploys this app (shared deploy: /opt/deploy on the server).
+# Read from the commit being deployed. All keys: /opt/deploy/configs/example.deploy.yaml
+images: [ghcr.io/speedle-phd/taskmanager]
+tag_var: TASKMANAGER_TAG
+# No compose_files: docker-compose.override.yaml (server-only ports) must still be read.
+services: [nextjs_prod]   # db is never pulled or upgraded
+wait_seconds: 300         # migrations run in the container before it is healthy
+source_label: https://github.com/Speedle-phd/nextjs_taskmanager
+backup:
+  type: postgres
+  service: db
+  prefix: taskmanager
