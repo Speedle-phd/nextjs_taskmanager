@@ -4,7 +4,7 @@ import { db } from '@/drizzle/db'
 import { UserTable } from '@/drizzle/schema'
 import { unauthorized } from '@/features/auth'
 
-// Called by the middleware with the visitor's own cookie; answers only for that session's user.
+// Called by the proxy (src/proxy.ts) with the visitor's own cookie; answers only for that session's user.
 export async function GET() {
    const userId = await getSessionUserId()
    if (!userId) return unauthorized()
