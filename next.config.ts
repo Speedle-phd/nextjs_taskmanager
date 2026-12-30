@@ -13,11 +13,6 @@ const nextConfig: NextConfig = {
          { source: '/reset-password', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] },
       ]
    },
-   eslint: {
-      // Warning: This allows production builds to successfully complete even if
-      // your project has ESLint errors.
-      ignoreDuringBuilds: true,
-   },
 }
 
 export default nextConfig;

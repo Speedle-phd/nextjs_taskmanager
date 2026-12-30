@@ -2,10 +2,10 @@ import { SignJWT } from 'jose/jwt/sign'
 import { jwtVerify } from 'jose/jwt/verify'
 import { cookies } from 'next/headers'
 
-// Session = HS256 JWT in an HttpOnly cookie. Used by the middleware (edge) and by route handlers / pages.
+// Session = HS256 JWT in an HttpOnly cookie. Used by the proxy (src/proxy.ts) and by route handlers / pages.
 export const SESSION_COOKIE = 'task_manager_token'
 const SESSION_MAX_AGE = 60 * 60 * 24 * 2 // 2 days
-// The middleware re-issues the cookie once the token is this old (sliding session without a write per request).
+// The proxy re-issues the cookie once the token is this old (sliding session without a write per request).
 export const SESSION_REFRESH_AFTER_SECONDS = 60 * 60
 
 const secretKey = () => new TextEncoder().encode(process.env.JWT_SECRET!)

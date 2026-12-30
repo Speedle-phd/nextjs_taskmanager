@@ -42,7 +42,7 @@ const fetchVerified = async (token: string): Promise<boolean | null | 'gone'> =>
    }
 }
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
    const { pathname: path } = req.nextUrl
 
    // API: authentication happens in each route. Here only CSRF: state-changing requests
@@ -75,7 +75,7 @@ export async function middleware(req: NextRequest) {
    return response
 }
 
-// Routes the middleware should not run on
+// Routes the proxy should not run on
 export const config = {
    matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.svg|.*\\.png$).*)'],
 }
