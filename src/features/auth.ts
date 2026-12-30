@@ -25,9 +25,9 @@ export const badRequest = (error: z.ZodError | string) =>
    )
 
 /** Parses a JSON body with the schema; a malformed body counts as invalid input, not a server error. */
-export const parseBody = async <T extends z.ZodTypeAny>(req: Request, schema: T) => {
+export const parseBody = async <T extends z.ZodType>(req: Request, schema: T) => {
    const raw = await req.json().catch(() => undefined)
-   return schema.safeParse(raw) as z.SafeParseReturnType<unknown, z.infer<T>>
+   return schema.safeParse(raw)
 }
 
 export const uuid = z.string().uuid('Invalid id')
